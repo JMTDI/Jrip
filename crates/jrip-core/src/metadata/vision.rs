@@ -651,6 +651,7 @@ pub fn apply(
         result.musicbrainz_release.clear();
         result.musicbrainz_release_group.clear();
         result.discogs_release = None;
+        result.rejoice = None;
         result.label.clear();
         result.catalog.clear();
         result.country.clear();

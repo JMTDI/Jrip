@@ -241,6 +241,27 @@ export function SettingsView({
 
       <h2>Online lookups</h2>
       <div className="card form">
+        {toggle(
+          "rejoiceEnabled",
+          "Look up discs on Rejoice Music first",
+          "Used with Rejoice Music’s permission, for track listings only; Jrip never downloads their audio.",
+        )}
+        {draft.rejoiceEnabled && (
+          <>
+            <label htmlFor="rejoiceInstruments">Instrumental tracks</label>
+            <select
+              id="rejoiceInstruments"
+              value={draft.rejoiceInstruments}
+              onChange={(e) => set("rejoiceInstruments", e.target.value as Settings["rejoiceInstruments"])}
+            >
+              <option value="keep">Rip all tracks</option>
+              <option value="skip">Leave out tracks with instruments</option>
+              <option value="only">Rip only tracks with instruments</option>
+            </select>
+            {toggle("rejoiceSkipDrums", "Leave out tracks with drums")}
+            <div className="hint">These apply to discs matched on Rejoice Music. You can still tick tracks by hand.</div>
+          </>
+        )}
         {toggle("musicbrainzEnabled", "Look up discs on MusicBrainz and the Cover Art Archive")}
         {toggle(
           "ctdbEnabled",

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Run } from "../App";
 import { api, openLink } from "../api";
 import { Modal } from "../components/common";
+import { SOURCE_LABEL } from "../format";
 import type { Drive, Match } from "../types";
 
 function details(m: Match) {
@@ -50,7 +51,7 @@ export function MatchPicker({ drive, run, onClose }: { drive: Drive; run: Run; o
         >
           <b>{m.title}</b> — {m.artist}
           {m.exact && <span className="badge good">Matches this disc</span>}
-          {m.source === "discogs" && <span className="badge">Discogs</span>}
+          {m.source !== "musicbrainz" && <span className="badge">{SOURCE_LABEL[m.source]}</span>}
           {m.trackCount !== null && m.trackCount !== disc.tracks.length && (
             <span className="badge">{m.trackCount} tracks</span>
           )}

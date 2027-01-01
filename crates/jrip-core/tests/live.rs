@@ -1,12 +1,12 @@
-//! Real MusicBrainz, Cover Art Archive, CUETools DB and ntfy requests. Not run by default:
-//! `cargo test -p jrip-core --test live -- --ignored --nocapture`
+//! Real MusicBrainz, Cover Art Archive, CUETools DB, Rejoice Music and ntfy requests. Not run by
+//! default: `cargo test -p jrip-core --test live -- --ignored --nocapture`
 
 use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jrip_core::disc::{DiscInfo, Toc, TocTrack};
-use jrip_core::metadata::Metadata;
+use jrip_core::metadata::{MatchSource, Metadata};
 use jrip_core::notify::{self, Notification};
 use jrip_core::rip::verify::VerificationDb;
 use jrip_core::settings::Settings;
@@ -63,6 +63,23 @@ fn looks_up_a_disc_online() {
         .lookup(&info.toc)
         .expect("CUETools DB request");
     println!("CUETools DB: {} entries", entries.len());
+}
+
+#[test]
+#[ignore = "uses the network"]
+fn reads_the_rejoice_catalog() {
+    let settings = Settings {
+        musicbrainz_enabled: false,
+        ..Settings::default()
+    };
+    let found = Metadata::default().search("", "a", &settings);
+    assert!(found.errors.is_empty(), "{:?}", found.errors);
+    let first = found.matches.first().expect("an album");
+    assert_eq!(first.source, MatchSource::Rejoice);
+    println!(
+        "Rejoice Music: {} - {} ({:?} tracks)",
+        first.artist, first.title, first.track_count
+    );
 }
 
 #[test]

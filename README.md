@@ -55,6 +55,8 @@ in `~/.local/share` (Linux), `~/Library/Application Support` (macOS) or `%APPDAT
 3. Click **Rip** (or press Enter). Jrip reads, encodes and tags at the same time, files the tracks in your
    `Music/Jrip` folder as `Artist/Year - Album/01 - Title`, and ejects the disc.
 
+To leave some tracks out, choose **Choose tracks to rip** in the menu and untick them.
+
 Nothing needs setting up first. FLAC is the default; everything else is in the menu (top right) and **Settings**.
 
 ### Ripping
@@ -69,10 +71,23 @@ Nothing needs setting up first. FLAC is the default; everything else is in the m
 
 ### Tags
 
-Artist, album, track, year, genre, disc number and cover art are filled in from MusicBrainz (optionally Discogs), with
-support for Various Artists and featured artists. Edit one disc or many at once, clean up capitalization, "feat."
-credits and duplicate artist spellings, or drop existing audio files on the window to re-tag them. Folder and file
-names follow templates you can change.
+Artist, album, track, year, genre, disc number and cover art are filled in from Rejoice Music or MusicBrainz
+(optionally Discogs), with support for Various Artists and featured artists. Edit one disc or many at once, clean up
+capitalization, "feat." credits and duplicate artist spellings, or drop existing audio files on the window to re-tag
+them. Folder and file names follow templates you can change.
+
+### Rejoice Music
+
+Discs are looked up in the [Rejoice Music](https://app.rejoicemusic.org) catalog first, with its permission. Only disc
+details are read: Jrip never downloads their audio.
+
+- The catalog has no disc IDs, so discs are matched by their track lengths. Matching needs at least 4 tracks with known
+  lengths, all within a few seconds.
+- Other matches (MusicBrainz, Discogs) are still offered under **Choose another match**.
+- It has no artwork; Jrip takes the cover from MusicBrainz's entry for the same disc, if there is one.
+- **Settings > Online lookups** can leave out tracks with instruments or with drums, or rip only tracks with
+  instruments. Left-out tracks are unticked on the main screen, and you can tick them again.
+- Turn the lookup off there to use MusicBrainz only.
 
 ### Track lists from photos
 
@@ -138,6 +153,9 @@ web view processes. Each [release](https://github.com/JMTDI/Jrip/releases/latest
 
 ## Online services
 
+- [Rejoice Music](https://app.rejoicemusic.org) (on by default, used with its permission): track listings. Jrip
+  downloads the public catalog (about 450 KB) at most once a day, keeps it only in memory, and matches discs on your
+  computer. It never downloads audio.
 - [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org): disc details and
   covers. Jrip identifies itself and sends at most one MusicBrainz request per second.
 - [CUETools Database](http://db.cuetools.net): read-only checksum lookups to verify rips; nothing is uploaded. Turn it

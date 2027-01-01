@@ -64,6 +64,8 @@ pub fn default_settings() -> Settings {
 pub fn save_settings(app: Shared, settings: Settings) -> Result<Settings, String> {
     settings.save(&app.settings_path()).map_err(text)?;
     *app.settings.guard() = settings.clone();
+    // The tracks the filters leave out may have changed.
+    app.emit_drives();
     Ok(settings)
 }
 

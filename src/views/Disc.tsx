@@ -8,6 +8,7 @@ import {
   duration,
   setAlbumArtist,
   showArtists,
+  SOURCE_LABEL,
   STAGE_LABEL,
   swapArtistTitle,
   toNumber,
@@ -27,6 +28,9 @@ interface Props {
   info: AppInfo | null;
   settings: Settings | null;
   metadata: AlbumMetadata | undefined;
+  excluded: number[];
+  choosing: boolean;
+  onExclude: (numbers: number[]) => void;
   onEdit: (metadata: AlbumMetadata) => void;
   onRip: (asMusic?: boolean) => void;
   onCancel: () => void;
@@ -179,6 +183,9 @@ function DiscDetails({
   info,
   settings,
   metadata,
+  excluded,
+  choosing,
+  onExclude,
   onEdit,
   onRip,
   onCancel,
@@ -198,8 +205,16 @@ function DiscDetails({
   );
   const match = disc.selected !== null ? disc.matches[disc.selected] : null;
   // A photo of another release drops the matched release from the details.
-  const replaced = !!match && !(match.source === "discogs" ? metadata.discogsRelease : metadata.musicbrainzRelease);
+  const matched = {
+    rejoice: metadata.rejoice,
+    musicbrainz: metadata.musicbrainzRelease,
+    discogs: metadata.discogsRelease,
+  };
+  const replaced = !!match && !matched[match.source];
   const waiting = disc.identifying && disc.matches.length === 0;
+  const picking = choosing && !book && !job;
+  const chosen = disc.tracks.filter((t) => !excluded.includes(t.number)).length;
+  const reasons = new Map(metadata.rejoice ? disc.skipped.map((s) => [s.number, s.reason]) : []);
 
   const change = (patch: Partial<AlbumMetadata>) => onEdit({ ...metadata, ...patch });
   const changeTrack = (number: number, patch: Partial<TrackMeta>) =>
@@ -229,7 +244,9 @@ function DiscDetails({
   ];
 
   const ripLabel = !book
-    ? "Rip"
+    ? chosen < disc.tracks.length
+      ? `Rip ${chosen} of ${disc.tracks.length} tracks`
+      : "Rip"
     : book.state === "repeated"
       ? "Eject"
       : `Rip disc ${book.discNumber}${book.discTotal ? ` of ${book.discTotal}` : ""}`;
@@ -248,9 +265,7 @@ function DiscDetails({
             : replaced
               ? "Details from a photo"
               : match
-                ? match.source === "discogs"
-                  ? "Matched on Discogs"
-                  : "Matched on MusicBrainz"
+                ? `Matched on ${SOURCE_LABEL[match.source]}`
                 : disc.cdText
                   ? "Details from CD-Text"
                   : "No match found"}
@@ -420,6 +435,16 @@ function DiscDetails({
           <table>
             <thead>
               <tr>
+                {picking && (
+                  <th className="tight">
+                    <input
+                      type="checkbox"
+                      aria-label="Rip all tracks"
+                      checked={excluded.length === 0}
+                      onChange={(e) => onExclude(e.target.checked ? [] : disc.tracks.map((t) => t.number))}
+                    />
+                  </th>
+                )}
                 <th className="number">#</th>
                 <th>Title</th>
                 {artists && <th>Artist</th>}
@@ -432,8 +457,23 @@ function DiscDetails({
                 const track = metadata.tracks.find((t) => t.number === number);
                 const report = reports.get(number);
                 const active = job?.track === number;
+                const leftOut = job ? !job.tracks.includes(number) : picking && excluded.includes(number);
                 return (
-                  <tr key={number} className={active ? "active" : undefined}>
+                  <tr key={number} className={active ? "active" : leftOut ? "left-out" : undefined}>
+                    {picking && (
+                      <td className="tight">
+                        <input
+                          type="checkbox"
+                          aria-label={`Rip track ${number}`}
+                          checked={!excluded.includes(number)}
+                          onChange={(e) =>
+                            onExclude(
+                              e.target.checked ? excluded.filter((n) => n !== number) : [...excluded, number],
+                            )
+                          }
+                        />
+                      </td>
+                    )}
                     <td className="number">{number}</td>
                     <td>
                       <input
@@ -463,6 +503,8 @@ function DiscDetails({
                         <Bar className="mini-bar" value={job.fraction} />
                       ) : job?.tracks.includes(number) ? (
                         <span className="muted small">Waiting</span>
+                      ) : leftOut && reasons.has(number) ? (
+                        <span className="muted small">{reasons.get(number)}</span>
                       ) : null}
                     </td>
                   </tr>

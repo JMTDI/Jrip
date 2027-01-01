@@ -79,7 +79,7 @@ pub fn select_match(app: Shared, drive: String, index: usize) -> Result<(), Stri
         disc.identifying = false;
         match &cover {
             Ok(cover) => disc.cover.clone_from(cover),
-            Err(e) => disc.errors.push(e.to_string()),
+            Err(e) => disc.report(e),
         }
     });
     app.emit_drives();

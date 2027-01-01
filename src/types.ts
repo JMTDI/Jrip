@@ -42,10 +42,17 @@ export interface AlbumMetadata {
   catalog: string;
   country: string;
   format: string;
+  /** Set when the details came from Rejoice Music. */
+  rejoice?: RejoiceInfo | null;
+}
+
+export interface RejoiceInfo {
+  albumId: string;
+  songs: { number: number; instruments: boolean; drums: boolean }[];
 }
 
 export interface Match {
-  source: "musicbrainz" | "discogs";
+  source: "rejoice" | "musicbrainz" | "discogs";
   id: string;
   title: string;
   artist: string;
@@ -84,6 +91,8 @@ export interface Disc {
   matches: Match[];
   selected: number | null;
   metadata: AlbumMetadata;
+  /** Tracks the Rejoice Music filters leave unticked. */
+  skipped: { number: number; reason: string }[];
   cover: string | null;
   cdText: boolean;
   errors: string[];
@@ -181,6 +190,9 @@ export interface Settings {
   embedCover: boolean;
   folderImage: boolean;
   musicbrainzEnabled: boolean;
+  rejoiceEnabled: boolean;
+  rejoiceInstruments: "keep" | "skip" | "only";
+  rejoiceSkipDrums: boolean;
   ctdbEnabled: boolean;
   discogsToken: string;
   ffmpegPath: string;

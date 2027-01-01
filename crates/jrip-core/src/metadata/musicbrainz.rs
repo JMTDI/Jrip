@@ -222,6 +222,7 @@ fn album(release: &Release, medium: &Medium, info: &DiscInfo) -> AlbumMetadata {
             .unwrap_or_default(),
         country: release.country.clone().unwrap_or_default(),
         format: medium.format.clone().unwrap_or_default(),
+        rejoice: None,
     };
     metadata.align_tracks(&numbers);
     metadata

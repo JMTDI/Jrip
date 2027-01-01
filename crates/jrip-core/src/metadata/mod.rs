@@ -1,12 +1,13 @@
-//! Album details from MusicBrainz, Cover Art Archive and Discogs, with CD-TEXT
-//! and placeholders when nothing is found. CUETools DB lookups and reading track
-//! lists from photos live here too.
+//! Album details from Rejoice Music, MusicBrainz, Cover Art Archive and Discogs,
+//! with CD-TEXT and placeholders when nothing is found. CUETools DB lookups and
+//! reading track lists from photos live here too.
 
 pub mod coverart;
 pub mod ctdb;
 pub mod discogs;
 pub mod http;
 pub mod musicbrainz;
+pub mod rejoice;
 pub mod vision;
 
 use std::sync::Arc;
@@ -25,6 +26,7 @@ use http::Client;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MatchSource {
+    Rejoice,
     Musicbrainz,
     Discogs,
 }
@@ -64,6 +66,7 @@ pub struct Identification {
 /// Service addresses; the `JRIP_*_BASE` variables point tests elsewhere.
 #[derive(Debug, Clone)]
 pub struct Endpoints {
+    pub rejoice: String,
     pub musicbrainz: String,
     pub coverart: String,
     pub discogs: String,
@@ -75,6 +78,7 @@ impl Default for Endpoints {
         let get =
             |var: &str, default: &str| std::env::var(var).unwrap_or_else(|_| default.to_string());
         Endpoints {
+            rejoice: get("JRIP_REJOICE_BASE", "https://musicdata.rejoicemusic.org"),
             musicbrainz: get("JRIP_MB_BASE", "https://musicbrainz.org"),
             coverart: get("JRIP_CAA_BASE", "https://coverartarchive.org"),
             discogs: get("JRIP_DISCOGS_BASE", "https://api.discogs.com"),
@@ -91,6 +95,7 @@ pub(crate) fn year_of(date: &str) -> Option<u32> {
 pub struct Metadata {
     client: Arc<Client>,
     endpoints: Endpoints,
+    catalog: Arc<rejoice::Cache>,
 }
 
 impl Metadata {
@@ -98,11 +103,16 @@ impl Metadata {
         Metadata {
             client: Arc::new(Client::new()),
             endpoints,
+            catalog: Arc::default(),
         }
     }
 
     pub fn verification_db(&self) -> Ctdb {
         Ctdb::new(self.client.clone(), self.endpoints.ctdb.clone())
+    }
+
+    fn catalog(&self) -> Result<Arc<rejoice::Catalog>> {
+        self.catalog.get(&self.client, &self.endpoints.rejoice)
     }
 
     fn finish(mut metadata: AlbumMetadata, settings: &Settings) -> AlbumMetadata {
@@ -114,6 +124,13 @@ impl Metadata {
     pub fn identify(&self, info: &DiscInfo, settings: &Settings) -> Identification {
         let mut matches = Vec::new();
         let mut errors = Vec::new();
+        let mut preferred = None;
+        if settings.rejoice_enabled {
+            match self.catalog() {
+                Ok(catalog) => preferred = catalog.lookup(info),
+                Err(e) => errors.push(e.to_string()),
+            }
+        }
         if settings.musicbrainz_enabled {
             match musicbrainz::lookup_disc(&self.client, &self.endpoints.musicbrainz, info) {
                 Ok(found) => matches = found,
@@ -121,7 +138,7 @@ impl Metadata {
             }
         }
         let token = settings.discogs_token.trim();
-        if matches.is_empty() && !token.is_empty() {
+        if matches.is_empty() && preferred.is_none() && !token.is_empty() {
             let cdtext = info.cdtext.clone().unwrap_or_default();
             let found = discogs::search(
                 &self.client,
@@ -137,6 +154,17 @@ impl Metadata {
             }
         }
         rank(&mut matches, info);
+        if let Some(mut found) = preferred {
+            // The catalog has no artwork; use the same disc's on MusicBrainz.
+            found.cover_url = matches
+                .iter()
+                .find(|m| {
+                    m.source == MatchSource::Musicbrainz
+                        && (m.exact || rejoice::same_album(m, &found))
+                })
+                .map(|m| coverart::front_url(&self.endpoints.coverart, "release", &m.id));
+            matches.insert(0, found);
+        }
 
         let mut result = Identification {
             selected: None,
@@ -166,6 +194,10 @@ impl Metadata {
         if chosen.metadata.is_none() {
             let missing = || Error::Network("That release could not be loaded".into());
             let metadata = match chosen.source {
+                MatchSource::Rejoice => self
+                    .catalog()?
+                    .details(&chosen.id, info)
+                    .ok_or_else(missing)?,
                 MatchSource::Musicbrainz => musicbrainz::release_details(
                     &self.client,
                     &self.endpoints.musicbrainz,
@@ -195,9 +227,15 @@ impl Metadata {
     /// Manual search by artist and album name.
     pub fn search(&self, artist: &str, title: &str, settings: &Settings) -> Identification {
         let mut result = Identification::default();
+        if settings.rejoice_enabled {
+            match self.catalog() {
+                Ok(catalog) => result.matches = catalog.search(artist, title),
+                Err(e) => result.errors.push(e.to_string()),
+            }
+        }
         if settings.musicbrainz_enabled {
             match musicbrainz::search(&self.client, &self.endpoints.musicbrainz, artist, title) {
-                Ok(found) => result.matches = found,
+                Ok(found) => result.matches.extend(found),
                 Err(e) => result.errors.push(e.to_string()),
             }
         }
@@ -221,6 +259,7 @@ impl Metadata {
     /// Cover art for a match: Cover Art Archive, or the Discogs image if the user chose it.
     pub fn cover(&self, chosen: &ReleaseMatch, settings: &Settings) -> Result<Option<Cover>> {
         match chosen.source {
+            MatchSource::Rejoice => self.borrowed_cover(chosen, settings),
             MatchSource::Musicbrainz => {
                 let group = chosen
                     .metadata
@@ -234,6 +273,32 @@ impl Metadata {
                 None => Ok(None),
             },
         }
+    }
+
+    /// Rejoice Music has no artwork, so find the same album on MusicBrainz.
+    fn borrowed_cover(&self, chosen: &ReleaseMatch, settings: &Settings) -> Result<Option<Cover>> {
+        if !settings.musicbrainz_enabled {
+            return Ok(None);
+        }
+        if let Some(url) = &chosen.cover_url
+            && let Some(cover) = coverart::download(&self.client, url)?
+        {
+            return Ok(Some(cover));
+        }
+        let found = musicbrainz::search(
+            &self.client,
+            &self.endpoints.musicbrainz,
+            &chosen.artist,
+            &chosen.title,
+        )?;
+        let same = found.iter().filter(|m| rejoice::same_album(m, chosen));
+        for release in same.take(3) {
+            let cover = coverart::front(&self.client, &self.endpoints.coverart, &release.id, "")?;
+            if cover.is_some() {
+                return Ok(cover);
+            }
+        }
+        Ok(None)
     }
 }
 

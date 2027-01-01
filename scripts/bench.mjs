@@ -140,6 +140,7 @@ async function once() {
     ...process.env,
     JRIP_DATA_DIR: join(dir, "data"),
     JRIP_BENCH_FILE: result,
+    JRIP_REJOICE_BASE: offline,
     JRIP_MB_BASE: offline,
     JRIP_CAA_BASE: offline,
     JRIP_CTDB_BASE: offline,

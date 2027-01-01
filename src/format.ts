@@ -1,4 +1,4 @@
-import type { AlbumMetadata, AudioFormat, RipStage, TrackStatus } from "./types";
+import type { AlbumMetadata, AudioFormat, Match, RipStage, TrackStatus } from "./types";
 
 export const SAMPLE_RATE = 44100;
 
@@ -40,6 +40,12 @@ export const STATUS_LABEL: Record<TrackStatus, string> = {
   verified: "Verified",
   consistent: "Consistent",
   check: "Check this",
+};
+
+export const SOURCE_LABEL: Record<Match["source"], string> = {
+  rejoice: "Rejoice Music",
+  musicbrainz: "MusicBrainz",
+  discogs: "Discogs",
 };
 
 export const STAGE_LABEL: Record<RipStage, string> = {

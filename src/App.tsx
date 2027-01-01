@@ -51,6 +51,8 @@ export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [drafts, setDrafts] = useState<Record<string, { revision: number; metadata: AlbumMetadata }>>({});
+  // Tracks the user unticked; until then the Rejoice Music filters decide.
+  const [picks, setPicks] = useState<Record<string, { revision: number; excluded: number[] }>>({});
   const [modal, setModal] = useState<"matches" | "newBook" | "photos" | null>(null);
   const [exporting, setExporting] = useState<ExportEvent | null>(null);
   const [version, setVersion] = useState(0);
@@ -153,14 +155,32 @@ export function App() {
     setDrafts((all) => ({ ...all, [drive.id]: { revision: drive.disc!.revision, metadata: next } }));
   };
 
+  const pick = drive?.disc && picks[drive.id]?.revision === drive.disc.revision ? picks[drive.id] : null;
+  const excluded = pick?.excluded ?? (metadata?.rejoice ? (drive?.disc?.skipped.map((s) => s.number) ?? []) : []);
+  // Tick boxes show once something is left out, or when asked for.
+  const choosing = !!pick || excluded.length > 0;
+
+  const exclude = (numbers: number[]) => {
+    if (!drive?.disc) return;
+    setPicks((all) => ({ ...all, [drive.id]: { revision: drive.disc!.revision, excluded: numbers } }));
+  };
+
   const rip = (asMusic = false) => {
     if (!drive?.disc || drive.job || !metadata) return;
     const book = drive.disc.book;
     if (book && !asMusic) {
       void run(book.state === "repeated" ? api.eject(drive.id) : api.ripBook(drive.id, book.id, book.discNumber));
-    } else {
-      void run(api.startRip(drive.id, metadata, []));
+      return;
     }
+    const all = drive.disc.tracks.map((t) => t.number);
+    // Audiobook discs show no tick boxes, so nothing is left out of them.
+    const chosen = book ? all : all.filter((n) => !excluded.includes(n));
+    if (chosen.length === 0) {
+      toast("Tick at least one track to rip.");
+      return;
+    }
+    // An empty list rips every track.
+    void run(api.startRip(drive.id, metadata, chosen.length === all.length ? [] : chosen));
   };
 
   const cancel = async () => {
@@ -257,6 +277,14 @@ export function App() {
     { label: "Choose another match…", shortcut: "Ctrl+M", disabled: !drive?.disc, run: () => setModal("matches") },
     { label: "Import tracks from a photo…", shortcut: "Ctrl+P", disabled: !canImportPhotos, run: () => setModal("photos") },
     { label: "Rip as an audiobook…", disabled: !drive?.disc || !!drive.job, run: () => setModal("newBook") },
+    {
+      label: "Choose tracks to rip",
+      disabled: !drive?.disc || !!drive.job || !!drive.disc.book || choosing,
+      run: () => {
+        exclude(excluded);
+        show({ name: "disc" });
+      },
+    },
     { label: "Read disc again", shortcut: "Ctrl+R", disabled: !!drive?.job, run: () => void run(api.rescan(drive?.id)) },
     { label: "Eject", shortcut: "Ctrl+E", disabled: !drive || !!drive.job, run: () => drive && void run(api.eject(drive.id)) },
     null,
@@ -298,6 +326,9 @@ export function App() {
             info={info}
             settings={settings}
             metadata={metadata}
+            excluded={excluded}
+            choosing={choosing}
+            onExclude={exclude}
             onEdit={edit}
             onRip={rip}
             onCancel={() => void cancel()}

@@ -9,12 +9,12 @@ use std::time::{Duration, Instant};
 use jrip_core::disc::mock::MockDisc;
 use jrip_core::disc::{DiscInfo, DiscReader, DriveProvider, Toc};
 use jrip_core::metadata::vision;
-use jrip_core::metadata::{Endpoints, MatchSource, Metadata};
+use jrip_core::metadata::{Endpoints, MatchSource, Metadata, rejoice};
 use jrip_core::model::AlbumMetadata;
 use jrip_core::notify::{self, Notification};
 use jrip_core::rip::verify::VerificationDb;
 use jrip_core::rip::{TrackReport, TrackStatus};
-use jrip_core::settings::{AiProvider, Settings};
+use jrip_core::settings::{AiProvider, InstrumentFilter, Settings};
 use serde_json::Value;
 
 #[derive(Clone)]
@@ -105,6 +105,7 @@ impl Server {
 
     fn metadata(&self) -> Metadata {
         Metadata::new(Endpoints {
+            rejoice: self.url.clone(),
             musicbrainz: self.url.clone(),
             coverart: self.url.clone(),
             discogs: self.url.clone(),
@@ -119,6 +120,14 @@ impl Server {
             .iter()
             .map(|r| r.path.clone())
             .collect()
+    }
+}
+
+/// For tests of the other services; the Rejoice Music tests are below.
+fn without_rejoice() -> Settings {
+    Settings {
+        rejoice_enabled: false,
+        ..Settings::default()
     }
 }
 
@@ -175,7 +184,7 @@ fn musicbrainz_match_picks_the_exact_pressing() {
     let info = disc();
     let body = musicbrainz_reply(&info.disc_id());
     let server = Server::start(move |_| json(body.clone()));
-    let result = server.metadata().identify(&info, &Settings::default());
+    let result = server.metadata().identify(&info, &without_rejoice());
 
     assert!(result.errors.is_empty(), "{:?}", result.errors);
     assert_eq!(result.matches.len(), 2);
@@ -217,7 +226,7 @@ fn cleanup_applies_to_matches_when_enabled() {
     let server = Server::start(move |_| json(body.clone()));
     let settings = Settings {
         fix_capitalization: true,
-        ..Settings::default()
+        ..without_rejoice()
     };
     let result = server.metadata().identify(&info, &settings);
     assert_eq!(result.metadata.tracks[2].title, "Third Song");
@@ -248,6 +257,7 @@ fn no_network_is_not_a_crash() {
         format!("http://{}", listener.local_addr().unwrap())
     };
     let metadata = Metadata::new(Endpoints {
+        rejoice: closed.clone(),
         musicbrainz: closed.clone(),
         coverart: closed.clone(),
         discogs: closed.clone(),
@@ -263,13 +273,13 @@ fn no_network_is_not_a_crash() {
 fn an_unknown_disc_is_not_an_error_and_disabled_services_are_not_called() {
     let server = Server::start(|_| reply(404, "application/json", "{}"));
     let metadata = server.metadata();
-    let result = metadata.identify(&disc(), &Settings::default());
+    let result = metadata.identify(&disc(), &without_rejoice());
     assert!(result.errors.is_empty() && result.matches.is_empty());
     assert_eq!(result.selected, None);
 
     let offline = Settings {
         musicbrainz_enabled: false,
-        ..Settings::default()
+        ..without_rejoice()
     };
     let before = server.paths().len();
     assert!(metadata.identify(&disc(), &offline).errors.is_empty());
@@ -292,9 +302,9 @@ fn requests_are_spaced_and_retried_when_busy() {
         }
     });
     let metadata = server.metadata();
-    let result = metadata.search("a", "b", &Settings::default());
+    let result = metadata.search("a", "b", &without_rejoice());
     assert!(result.errors.is_empty(), "{:?}", result.errors);
-    metadata.search("c", "d", &Settings::default());
+    metadata.search("c", "d", &without_rejoice());
     let requests = server.requests.lock().unwrap().clone();
     assert_eq!(requests.len(), 3);
     for pair in requests.windows(2) {
@@ -329,13 +339,13 @@ fn discogs_is_used_only_with_a_token_and_no_musicbrainz_match() {
     });
     let metadata = server.metadata();
 
-    let without = metadata.identify(&info, &Settings::default());
+    let without = metadata.identify(&info, &without_rejoice());
     assert!(without.matches.is_empty());
     assert!(server.paths().iter().all(|p| !p.starts_with("/database")));
 
     let settings = Settings {
         discogs_token: "secret".into(),
-        ..Settings::default()
+        ..without_rejoice()
     };
     let result = metadata.identify(&info, &settings);
     assert!(result.errors.is_empty(), "{:?}", result.errors);
@@ -370,9 +380,9 @@ fn cover_art_falls_back_to_the_release_group() {
         }
     });
     let metadata = server.metadata();
-    let result = metadata.identify(&disc(), &Settings::default());
+    let result = metadata.identify(&disc(), &without_rejoice());
     let cover = metadata
-        .cover(&result.matches[0], &Settings::default())
+        .cover(&result.matches[0], &without_rejoice())
         .unwrap()
         .unwrap();
     assert_eq!(cover.mime, "image/png");
@@ -380,6 +390,205 @@ fn cover_art_falls_back_to_the_release_group() {
         server.paths().last().unwrap(),
         "/release-group/group1/front-1200"
     );
+}
+
+const CATALOG: &str = "/meta/latest/core.json.gz";
+
+/// One row of a made-up catalog with Rejoice Music's fields.
+fn song(album: &str, order: u16, name: &str, length: &str) -> Value {
+    serde_json::json!({
+        "albumID": album, "order": order, "albumSongName": name, "medleyName": "",
+        "duration": length, "includesInstruments": false, "includesDrums": false,
+    })
+}
+
+/// The catalog, gzipped without a Content-Encoding header like the real one.
+fn catalog(albums: &[(&str, &str)], mut songs: Vec<Value>) -> Reply {
+    let mut albums: Vec<Value> = albums
+        .iter()
+        .map(|(id, name)| {
+            serde_json::json!({
+                "albumID": id, "albumName": name, "artistID": "choir",
+                "albumReleaseDate": "2015-03-01",
+            })
+        })
+        .collect();
+    // Rows of the wrong shape must not spoil the rest.
+    albums.push(serde_json::json!({ "albumID": 7 }));
+    songs.push(serde_json::json!({ "albumID": "five", "order": "last" }));
+    let body = serde_json::json!({
+        "album": albums,
+        "artist": [{ "artistID": "choir", "artistName": "The Test Choir" }],
+        "albumSong": songs,
+        "albumStyle": [{ "albumStyleName": "Test Hymns", "albumList": ["five"] }],
+    });
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gzip.write_all(body.to_string().as_bytes()).unwrap();
+    json(gzip.finish().unwrap())
+}
+
+/// A five-track album with a medley, one instrumental and one drum track, and a
+/// gap in its numbering.
+fn five_songs() -> Vec<Value> {
+    let mut songs = vec![
+        song("five", 1, "Opening", "00:01:00"),
+        song("five", 2, "Second", "00:01:30"),
+        song("five", 3, "Part A", "00:02:00"),
+        song("five", 3, "Part B", "00:00:00"),
+        song("five", 5, "Fourth", "00:01:10"),
+        song("five", 6, "Fifth", "00:00:50"),
+    ];
+    songs[1]["includesInstruments"] = true.into();
+    songs[2]["medleyName"] = "Joyful Medley".into();
+    songs[3]["medleyName"] = "Joyful Medley".into();
+    songs[4]["includesDrums"] = true.into();
+    songs
+}
+
+fn disc_of(seconds: &[u32]) -> DiscInfo {
+    let sectors: Vec<u32> = seconds.iter().map(|s| s * 75).collect();
+    let provider = jrip_core::disc::mock::MockDriveProvider::new()
+        .with_drive("d", Some(MockDisc::new(&sectors, 1)));
+    provider.open("d").unwrap().info().clone()
+}
+
+/// The same album as MusicBrainz has it, without this disc's ID.
+fn mb_release() -> String {
+    let tracks = [r#"{"title":"Track"}"#; 5].join(",");
+    format!(
+        r#"{{"releases":[{{"id":"mb1","title":"Morning Hymns",
+        "artist-credit":[{{"name":"Test Choir","artist":{{"id":"x"}}}}],
+        "media":[{{"position":1,"format":"CD","tracks":[{tracks}]}}]}}]}}"#
+    )
+}
+
+const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+
+#[test]
+fn rejoice_music_is_the_first_choice_when_track_lengths_match() {
+    let server = Server::start(|r| match r.path.as_str() {
+        CATALOG => catalog(&[("five", "Morning Hymns")], five_songs()),
+        p if p.starts_with("/ws/2/discid/") => json(mb_release()),
+        "/release/mb1/front-1200" => reply(200, "image/jpeg", JPEG),
+        _ => reply(404, "text/plain", ""),
+    });
+    let metadata = server.metadata();
+    // Each track is within a few seconds of the catalog's length.
+    let info = disc_of(&[61, 89, 121, 70, 52]);
+    let result = metadata.identify(&info, &Settings::default());
+
+    assert!(result.errors.is_empty(), "{:?}", result.errors);
+    assert_eq!(result.selected, Some(0));
+    assert_eq!(result.matches.len(), 2);
+    assert_eq!(result.matches[0].source, MatchSource::Rejoice);
+    assert!(result.matches[0].exact);
+    let m = &result.metadata;
+    assert_eq!(
+        (m.album.as_str(), m.album_artist.as_str()),
+        ("Morning Hymns", "The Test Choir")
+    );
+    assert_eq!((m.year, m.genre.as_str()), (Some(2015), "Test Hymns"));
+    assert_eq!((m.disc_number, m.disc_total), (1, 1));
+    let titles: Vec<&str> = m.tracks.iter().map(|t| t.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Opening", "Second", "Joyful Medley", "Fourth", "Fifth"]
+    );
+    assert!(m.tracks.iter().all(|t| t.artist == "The Test Choir"));
+    assert_eq!(m.rejoice.as_ref().unwrap().album_id, "five");
+
+    let left_out = |instruments, drums| {
+        let settings = Settings {
+            rejoice_instruments: instruments,
+            rejoice_skip_drums: drums,
+            ..Settings::default()
+        };
+        rejoice::skipped(m, &settings)
+            .into_iter()
+            .map(|s| (s.number, s.reason))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(left_out(InstrumentFilter::Keep, false), []);
+    assert_eq!(
+        left_out(InstrumentFilter::Skip, true),
+        [(2, "Has instruments"), (4, "Has drums")]
+    );
+    assert_eq!(
+        left_out(InstrumentFilter::Only, false),
+        [1, 3, 4, 5].map(|n| (n, "No instruments"))
+    );
+
+    // The catalog has no artwork, so the same album's comes from MusicBrainz.
+    let cover = metadata
+        .cover(&result.matches[0], &Settings::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(cover.mime, "image/jpeg");
+
+    metadata.identify(&info, &Settings::default());
+    let downloads = server.paths().iter().filter(|p| *p == CATALOG).count();
+    assert_eq!(downloads, 1);
+}
+
+#[test]
+fn rejoice_music_can_be_searched_when_the_lengths_differ() {
+    let server = Server::start(|r| match r.path.as_str() {
+        CATALOG => catalog(&[("five", "Morning Hymns")], five_songs()),
+        p if p.starts_with("/ws/2/release?") => json(mb_release()),
+        "/release/mb1/front-1200" => reply(200, "image/jpeg", JPEG),
+        _ => reply(404, "text/plain", ""),
+    });
+    let metadata = server.metadata();
+    // The last track is 12 s longer: too different for an automatic match.
+    let info = disc_of(&[61, 89, 121, 70, 62]);
+    let result = metadata.identify(&info, &Settings::default());
+    assert!(result.matches.is_empty() && result.errors.is_empty());
+
+    let mut found = metadata.search("test choir", "morning", &Settings::default());
+    assert_eq!(found.matches[0].source, MatchSource::Rejoice);
+    assert_eq!(found.matches[0].track_count, Some(5));
+    let picked = &mut found.matches[0];
+    let details = metadata
+        .select(picked, &info, &Settings::default())
+        .unwrap();
+    assert_eq!(details.tracks[4].title, "Fifth");
+    // A search result has no disc lookup behind it, so search MusicBrainz by name.
+    let cover = metadata.cover(picked, &Settings::default()).unwrap();
+    assert!(cover.is_some());
+}
+
+#[test]
+fn rejoice_music_finds_one_disc_of_a_longer_set() {
+    // 94 minutes, so two discs; the lengths are all different.
+    let songs: Vec<Value> = (0..16u32)
+        .map(|i| {
+            let s = 300 + 7 * i;
+            let length = format!("00:{:02}:{:02}", s / 60, s % 60);
+            song("long", i as u16 + 1, &format!("Song {}", i + 1), &length)
+        })
+        .collect();
+    let server = Server::start(move |r| {
+        if r.path == CATALOG {
+            catalog(&[("long", "Complete Set")], songs.clone())
+        } else {
+            reply(404, "text/plain", "")
+        }
+    });
+    let metadata = server.metadata();
+    let second: Vec<u32> = (8..16).map(|i| 300 + 7 * i).collect();
+    let m = metadata
+        .identify(&disc_of(&second), &Settings::default())
+        .metadata;
+    assert_eq!((m.disc_number, m.disc_total), (2, 2));
+    assert_eq!(m.tracks[0].title, "Song 9");
+    assert_eq!(m.tracks[7].number, 8);
+
+    let first: Vec<u32> = (0..8).map(|i| 300 + 7 * i).collect();
+    let m = metadata
+        .identify(&disc_of(&first), &Settings::default())
+        .metadata;
+    assert_eq!((m.disc_number, m.disc_total), (1, 2));
+    assert_eq!(m.tracks[7].title, "Song 8");
 }
 
 #[test]

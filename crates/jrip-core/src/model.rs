@@ -42,6 +42,24 @@ pub struct AlbumMetadata {
     pub catalog: String,
     pub country: String,
     pub format: String,
+    /// Set when the details come from Rejoice Music's catalog.
+    pub rejoice: Option<RejoiceInfo>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RejoiceInfo {
+    pub album_id: String,
+    /// The tracks the catalog describes, for the skip filters.
+    pub songs: Vec<RejoiceSong>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RejoiceSong {
+    pub number: u8,
+    pub instruments: bool,
+    pub drums: bool,
 }
 
 impl AlbumMetadata {

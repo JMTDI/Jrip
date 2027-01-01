@@ -12,7 +12,7 @@ use jrip_core::disc::mock::MockDriveProvider;
 use jrip_core::disc::{DiscInfo, DriveInfo, DriveProvider, DriveStatus};
 use jrip_core::encode::Ffmpeg;
 use jrip_core::library::{Kind, Library};
-use jrip_core::metadata::{Metadata, ReleaseMatch};
+use jrip_core::metadata::{Metadata, ReleaseMatch, rejoice};
 use jrip_core::model::AlbumMetadata;
 use jrip_core::rip::{RipStage, TrackReport};
 use jrip_core::settings::Settings;
@@ -97,6 +97,16 @@ pub struct Disc {
     pub book: Option<BookHint>,
 }
 
+impl Disc {
+    /// Shows a problem once, even if two lookups ran into it.
+    pub fn report(&mut self, error: impl ToString) {
+        let error = error.to_string();
+        if !self.errors.contains(&error) {
+            self.errors.push(error);
+        }
+    }
+}
+
 pub struct Job {
     pub cancel: Arc<AtomicBool>,
     pub kind: Kind,
@@ -153,6 +163,8 @@ struct DiscView {
     matches: Vec<MatchView>,
     selected: Option<usize>,
     metadata: AlbumMetadata,
+    /// Tracks the Rejoice Music filters leave unticked.
+    skipped: Vec<rejoice::Skipped>,
     cover: Option<String>,
     cd_text: bool,
     errors: Vec<String>,
@@ -292,7 +304,12 @@ impl App {
     }
 
     pub fn views(&self) -> Vec<DriveView> {
-        self.drives.guard().values().map(view).collect()
+        let settings = self.settings();
+        self.drives
+            .guard()
+            .values()
+            .map(|slot| view(slot, &settings))
+            .collect()
     }
 
     pub fn emit_drives(&self) {
@@ -377,7 +394,7 @@ impl App {
     }
 }
 
-fn view(slot: &Slot) -> DriveView {
+fn view(slot: &Slot, settings: &Settings) -> DriveView {
     DriveView {
         id: slot.info.id.clone(),
         name: slot.info.name.clone(),
@@ -400,6 +417,7 @@ fn view(slot: &Slot) -> DriveView {
             matches: d.matches.iter().map(MatchView::from).collect(),
             selected: d.selected,
             metadata: d.metadata.clone(),
+            skipped: rejoice::skipped(&d.metadata, settings),
             cover: d.cover.as_ref().map(Cover::data_url),
             cd_text: d.info.cdtext.is_some(),
             errors: d.errors.clone(),

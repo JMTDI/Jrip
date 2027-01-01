@@ -73,8 +73,12 @@ install.sh, install.ps1
   year, genre, barcode, disc numbers and cover art.
 - Releases keep fat LTO for a small download (without LTO the binary is about 47% larger). Faster instead: the
   Installers workflow builds on every push, and a tag publishes those files.
-- The Rejoicify catalog (rejoicemusic.org) is not used: its terms forbid automated access and copying. It needs
-  Rejoice Music's written permission.
+- The Rejoice Music catalog (rejoicemusic.org) is the first source for disc details, added at the project owner's
+  request; the owner confirmed Rejoice Music's permission (2027-01-01), which their published terms otherwise require
+  for automated access. Only disc details are read, never audio. One gzip catalog download per day, kept in memory,
+  matched locally by track lengths (all within 4 s, one outlier allowed on 10+ tracks; at least 4 known lengths).
+  MusicBrainz matches stay available, and the same disc's MusicBrainz entry supplies the cover. Filters for
+  instrumental and drum tracks only untick tracks; nothing is skipped silently.
 
 ## Unfinished or untested
 
@@ -83,6 +87,8 @@ install.sh, install.ps1
 - CUETools DB matching has not been checked against a real disc, and the usage-terms question is unanswered.
 - AccurateRip is not implemented; it needs permission.
 - Discogs has only been tested against a fake server, never with a real token.
+- Rejoice Music matching has not been tried with a real disc: it was checked against the real catalog with track
+  lengths jittered by up to a second. Albums with fewer than 4 tracks are never matched.
 - Gemini and Puter photo import have only been tested against a fake server, never with real keys.
 - The camera and notifications are untested on real hardware, and on macOS and Windows (CI only checks that the app
   starts). The Linux AppImage may not be able to use a camera.
@@ -94,4 +100,4 @@ install.sh, install.ps1
 - A network content filter here blocks musicbrainz.org and db.cuetools.net, so live checks run only in CI.
 - Tests run with `JRIP_FFMPEG=… JRIP_CDIO_LIB=… JRIP_REQUIRE_CDIO=1 cargo test` (paths from `build-deps.sh`).
 - App env overrides for testing: `JRIP_MOCK_DRIVE` (default|audiobook|faults|multi|empty), `JRIP_DATA_DIR`,
-  `JRIP_BENCH_FILE`, `JRIP_{MB,CAA,DISCOGS,CTDB}_BASE`, `JRIP_FFMPEG`, `JRIP_CDIO_LIB`.
+  `JRIP_BENCH_FILE`, `JRIP_{REJOICE,MB,CAA,DISCOGS,CTDB}_BASE`, `JRIP_FFMPEG`, `JRIP_CDIO_LIB`.

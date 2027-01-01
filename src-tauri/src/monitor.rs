@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use jrip_core::audiobook::DiscState;
 use jrip_core::disc::DriveStatus;
+use jrip_core::metadata::rejoice;
 use jrip_core::model::AlbumMetadata;
 
 use crate::jobs;
@@ -201,7 +202,7 @@ fn identify(app: &Arc<App>, drive: &str, generation: u64) {
                 // Keep a cover the user added while this one was downloading.
                 Ok(cover) if disc.cover.is_none() => disc.cover = cover,
                 Ok(_) => {}
-                Err(e) => disc.errors.push(e.to_string()),
+                Err(e) => disc.report(e),
             }
         });
         app.emit_drives();
@@ -210,16 +211,24 @@ fn identify(app: &Arc<App>, drive: &str, generation: u64) {
 }
 
 fn auto_rip(app: &Arc<App>, drive: &str, generation: u64) {
-    if !app.settings().auto_rip {
+    let settings = app.settings();
+    if !settings.auto_rip {
         return;
     }
-    let Some((metadata, duplicate, book)) = app
+    let Some((audio, metadata, duplicate, book)) = app
         .drives
         .guard()
         .get(drive)
         .and_then(|s| s.disc.as_ref())
         .filter(|d| d.generation == generation)
-        .map(|d| (d.metadata.clone(), !d.duplicates.is_empty(), d.book.clone()))
+        .map(|d| {
+            (
+                d.info.toc.audio_track_numbers(),
+                d.metadata.clone(),
+                !d.duplicates.is_empty(),
+                d.book.clone(),
+            )
+        })
     else {
         return;
     };
@@ -232,7 +241,25 @@ fn auto_rip(app: &Arc<App>, drive: &str, generation: u64) {
             app.notice("Auto-rip skipped: this disc is already in your library.");
             return;
         }
-        None => jobs::start_music(app, drive, metadata, Vec::new()),
+        None => {
+            let skipped = rejoice::skipped(&metadata, &settings);
+            // An empty list rips every track.
+            let tracks: Vec<u8> = if skipped.is_empty() {
+                Vec::new()
+            } else {
+                audio
+                    .into_iter()
+                    .filter(|n| skipped.iter().all(|s| s.number != *n))
+                    .collect()
+            };
+            if tracks.is_empty() && !skipped.is_empty() {
+                app.notice(
+                    "Auto-rip skipped: your Rejoice Music filters leave out every track on this disc.",
+                );
+                return;
+            }
+            jobs::start_music(app, drive, metadata, tracks)
+        }
     };
     if let Err(e) = started {
         app.notice(e);

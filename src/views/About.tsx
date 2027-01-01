@@ -21,6 +21,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const LINKS: [string, string][] = [
+  ["Rejoice Music", "https://app.rejoicemusic.org"],
   ["MusicBrainz", "https://musicbrainz.org"],
   ["Cover Art Archive", "https://coverartarchive.org"],
   ["CUETools Database", "http://db.cuetools.net"],
@@ -52,8 +53,8 @@ export function About({ info, run }: { info: AppInfo | null; run: Run }) {
         </button>
       </p>
       <p>
-        Disc details from MusicBrainz, cover art from the Cover Art Archive, verification from the CUETools Database.
-        Optional matches: Discogs. {DISCOGS_NOTICE}
+        Disc details from Rejoice Music (with its permission) and MusicBrainz, cover art from the Cover Art Archive,
+        verification from the CUETools Database. Optional matches: Discogs. {DISCOGS_NOTICE}
       </p>
       <div className="row">
         {LINKS.map(([name, url]) => (

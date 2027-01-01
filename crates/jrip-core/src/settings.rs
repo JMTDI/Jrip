@@ -21,6 +21,17 @@ pub enum Theme {
     Light,
 }
 
+/// Which songs of a Rejoice Music disc stay ticked, by whether they use instruments.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InstrumentFilter {
+    #[default]
+    Keep,
+    Skip,
+    Only,
+}
+
+/// The service that reads track lists from photos of a CD.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AiProvider {
@@ -55,6 +66,10 @@ pub struct Settings {
     pub unify_artists: bool,
     pub embed_cover: bool,
     pub folder_image: bool,
+    /// Rejoice Music's catalog is the first source for disc details.
+    pub rejoice_enabled: bool,
+    pub rejoice_instruments: InstrumentFilter,
+    pub rejoice_skip_drums: bool,
     pub musicbrainz_enabled: bool,
     pub ctdb_enabled: bool,
     pub discogs_token: String,
@@ -101,6 +116,9 @@ impl Default for Settings {
             unify_artists: true,
             embed_cover: true,
             folder_image: true,
+            rejoice_enabled: true,
+            rejoice_instruments: InstrumentFilter::Keep,
+            rejoice_skip_drums: false,
             musicbrainz_enabled: true,
             ctdb_enabled: true,
             discogs_token: String::new(),

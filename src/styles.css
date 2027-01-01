@@ -412,6 +412,12 @@ tr.active td {
   background: var(--hover);
 }
 
+/* Tracks that will not be ripped. */
+tr.left-out td,
+tr.left-out input.quiet {
+  color: var(--muted);
+}
+
 .status-verified {
   color: var(--good);
   font-weight: 600;
