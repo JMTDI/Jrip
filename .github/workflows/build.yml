@@ -101,7 +101,7 @@ jobs:
         run: |
           npm test
           npm run build
-          cargo test -p jrip-core
+          cargo test -p jrip-core --no-fail-fast
         env:
           JRIP_FFMPEG: ${{ github.workspace }}/src-tauri/binaries/jrip-ffmpeg-${{ matrix.target }}${{ matrix.exe }}
           JRIP_CDIO_LIB: ${{ github.workspace }}/src-tauri/libs/${{ matrix.cdio }}

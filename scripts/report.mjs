@@ -19,11 +19,11 @@ const results = process.argv
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 const download = ({ name, mib }) => `${mib} MiB ${name.replace(/^jrip-[a-z]+-[a-z0-9_]+[.-]/, "")}`;
 
-console.log("| System | Download | Installed | Memory | Startup (first launch) |");
+console.log("| System | Download | Installed | Memory | Startup |");
 console.log("|---|---|---|---|---|");
 for (const r of results) {
   console.log(
     `| ${names[r.platform] ?? r.platform} | ${r.downloads.map(download).join(", ")} | ${r.installedMiB} MiB ` +
-      `| ${r.memoryMiB} MiB | ${seconds(r.startupMs)} (${seconds(r.firstStartupMs)}) |`,
+      `| ${r.memoryMiB} MiB | ${seconds(r.startupMs)} |`,
   );
 }

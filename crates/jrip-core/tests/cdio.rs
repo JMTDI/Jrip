@@ -74,7 +74,9 @@ fn reads_a_disc_image() {
          TRACK 02 AUDIO\n    INDEX 01 00:04:00\n",
     )
     .unwrap();
-    let source = cue.to_str().unwrap();
+    // libcdio only splits cue paths at '/', even on Windows, to find the .bin file.
+    let source = cue.to_str().unwrap().replace('\\', "/");
+    let source = source.as_str();
     let sectors = |from: usize, to: usize| &data[from * SECTOR_BYTES..to * SECTOR_BYTES];
 
     let info = provider.read_disc(source).unwrap();
