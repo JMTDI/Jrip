@@ -101,10 +101,14 @@ themes, and optional auto-rip when a disc is inserted.
 
 | System | Download | Installed | Memory | Startup (first launch) |
 |---|---|---|---|---|
-| Linux x86_64 | 5.5 MiB tar.gz, 5.7 MiB deb, 83 MiB AppImage | about 13 MiB | about 200 MiB | about 1 s |
+| Linux x86_64 | 5.6 MiB tar.gz, 5.7 MiB deb, 82 MiB AppImage | 13.2 MiB | 188 MiB | 0.4 s |
+| Linux ARM64 | 5.4 MiB tar.gz, 5.6 MiB deb, 80 MiB AppImage | 12.2 MiB | 185 MiB | 0.8 s |
+| macOS Apple Silicon | 4.9 MiB dmg | 11.0 MiB | 151 MiB | 0.5 s |
+| macOS Intel | 5.3 MiB dmg | 11.8 MiB | 110 MiB | 0.8 s |
+| Windows x64 | 4.6 MiB setup.exe | 15.3 MiB | 67 MiB | 0.4 s |
 
-Memory counts Jrip and its web view processes while showing a disc. Measured in a container without a GPU.
-Each [release](https://github.com/JMTDI/Jrip/releases/latest) lists the figures measured for every system.
+These are the v0.1.1 figures, measured on GitHub's build machines (Linux without a GPU). Memory counts Jrip and its
+web view processes. Each [release](https://github.com/JMTDI/Jrip/releases/latest) lists the figures for that version.
 
 ## Online services
 

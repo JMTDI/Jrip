@@ -21,11 +21,12 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 - [x] Stage 3: app and remaining features (tested): Tauri shell, React UI, re-tag, library, audiobooks, settings.
       57 Rust + 6 UI tests; five end-to-end scenarios pass against the real `.deb` in Docker.
       Linux baseline: deb 5.7 MiB, ~0.9 s to first screen, ~200 MiB PSS with WebKit (software rendering).
-- [ ] Stage 4: releases, install scripts, docs
+- [x] Stage 4: releases, install scripts, docs
   - [x] install.sh (tested against a local mirror on Ubuntu with WebKitGTK, without it, and on a bare image),
-        install.ps1 (not yet run), README, GitHub Actions workflows (linted)
+        install.ps1 (tested by the "Verify install" jobs on Windows), README, GitHub Actions workflows (linted)
   - [x] CI green on all five platforms (run 53151210906): tests, installers, install check and measurements.
-  - [ ] Tag v0.1.0, check the release assets and the "Verify install" jobs, put measured numbers in README
+  - [x] v0.1.0 and v0.1.1 released; all "Verify install" jobs passed (including the 0.1.0 to 0.1.1 update),
+        measured numbers in README
 
 ## Layout
 
@@ -61,6 +62,15 @@ install.sh, install.ps1
 - Builds are unsigned (no signing certificates available); macOS builds are ad-hoc signed.
 - Installs are per user, so no administrator rights are needed (macOS falls back to `~/Applications`).
   On Linux without WebKitGTK 4.1, `install.sh` uses the AppImage and lists any other missing system libraries.
+
+## Unfinished or untested
+
+- Not tested on a physical drive (no drive available; only the mock drive and BIN/CUE images): real reads, paranoia
+  behaviour on scratched discs, eject, insert detection and auto-rip, multiple drives, CD-Text and read offsets.
+- CUETools DB matching has not been checked against a real disc, and the usage-terms question is unanswered.
+- AccurateRip is not implemented; it needs permission.
+- Discogs has only been tested against a fake server, never with a real token.
+- Builds are not signed or notarized, so macOS and Windows warn about manually downloaded installers.
 
 ## Environment notes (development machine)
 
