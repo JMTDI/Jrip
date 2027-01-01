@@ -13,9 +13,25 @@ env:
   INSTALL_PS1: https://raw.githubusercontent.com/JMTDI/Jrip/main/install.ps1
 
 jobs:
+  previous:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --json tagName,isLatest --jq '[.[] | select(.isLatest | not) | .tagName][0] // empty')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   unix:
     name: ${{ matrix.runner }}
+    needs: previous
     runs-on: ${{ matrix.runner }}
+    env:
+      PREVIOUS: ${{ needs.previous.outputs.tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,8 +50,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb xauth dbus
+      - name: Install the previous release first, to test updating
+        if: env.PREVIOUS != ''
+        run: |
+          curl -fsSL "$INSTALL_SH" | JRIP_BASE_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$PREVIOUS" sh
       - name: Install with the one-line command
-        run: curl -fsSL "$INSTALL_SH" | sh
+        run: |
+          curl -fsSL "$INSTALL_SH" | sh
+          latest=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/VERSION")
+          if [ "$RUNNER_OS" = Linux ]; then
+            installed=$(cat "$HOME/.local/share/jrip/VERSION")
+          else
+            installed=$(defaults read /Applications/Jrip.app/Contents/Info CFBundleShortVersionString)
+          fi
+          echo "installed $installed, latest $latest"
+          test "$installed" = "$latest"
       - name: Running it again finds it up to date
         run: |
           curl -fsSL "$INSTALL_SH" | sh | tee again.log
@@ -87,16 +116,30 @@ jobs:
           test ! -e "$HOME/.local/bin/jrip"
 
   windows:
+    needs: previous
     runs-on: windows-latest
+    env:
+      PREVIOUS: ${{ needs.previous.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Install the previous release first, to test updating
+        if: env.PREVIOUS != ''
+        shell: powershell
+        run: |
+          $env:JRIP_BASE_URL = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:PREVIOUS"
+          irm $env:INSTALL_PS1 | iex
       - name: Install with the one-line command
         shell: powershell
-        run: irm $env:INSTALL_PS1 | iex
+        run: |
+          irm $env:INSTALL_PS1 | iex
+          $latest = (curl.exe -fsSL "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/VERSION").Trim()
+          $installed = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Jrip').DisplayVersion
+          Write-Host "installed $installed, latest $latest"
+          if ($installed -ne $latest) { throw 'the latest version was not installed' }
       - name: Running it again finds it up to date
         shell: powershell
         run: |
