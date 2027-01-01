@@ -31,6 +31,9 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
       faster builds (`npm run build:quick`, releases publish the installers built on push). Published 45 s after the
       tag, and all "Verify install" jobs passed (including the 0.1.1 to 0.2.0 update). Photo import checked with a
       real local model (Qwen2.5-VL 3B, llama.cpp): 8/8 titles, about 7 minutes on 4 CPU cores.
+- [x] v0.3.0 released (tested): discs are looked up on Rejoice Music first; choose tracks to rip. All eight end-to-end
+      scenarios passed on Linux, and all "Verify install" jobs passed (including the 0.2.0 to 0.3.0 update). The
+      Rejoice matching has not been tried with a real disc.
 
 ## Layout
 
