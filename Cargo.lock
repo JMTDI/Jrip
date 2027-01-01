@@ -1687,6 +1687,7 @@ dependencies = [
 name = "jrip"
 version = "0.1.0"
 dependencies = [
+ "dunce",
  "jrip-core",
  "serde",
  "serde_json",

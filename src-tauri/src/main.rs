@@ -19,8 +19,10 @@ static STARTED: OnceLock<Instant> = OnceLock::new();
 fn library_dirs(resources: Option<PathBuf>) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(dir) = resources {
+        // Windows gives a \\?\ path, which would show up in Settings.
+        let dir = dunce::simplified(&dir);
         dirs.push(dir.join("libs"));
-        dirs.push(dir);
+        dirs.push(dir.to_path_buf());
     }
     if let Some(exe) = std::env::current_exe()
         .ok()
