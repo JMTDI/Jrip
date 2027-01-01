@@ -13,7 +13,9 @@ env:
   INSTALL_PS1: https://raw.githubusercontent.com/JMTDI/Jrip/main/install.ps1
 
 jobs:
+  # release.yml may skip its build job, which would otherwise skip these too.
   previous:
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.find.outputs.tag }}
@@ -29,6 +31,7 @@ jobs:
   unix:
     name: ${{ matrix.runner }}
     needs: previous
+    if: ${{ !cancelled() && needs.previous.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     env:
       PREVIOUS: ${{ needs.previous.outputs.tag }}
@@ -85,6 +88,7 @@ jobs:
           test ! -e /Applications/Jrip.app
 
   linux-without-webkit:
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     container:
       image: ubuntu:24.04
@@ -117,6 +121,7 @@ jobs:
 
   windows:
     needs: previous
+    if: ${{ !cancelled() && needs.previous.result == 'success' }}
     runs-on: windows-latest
     env:
       PREVIOUS: ${{ needs.previous.outputs.tag }}

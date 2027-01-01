@@ -10,6 +10,12 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.prebuilt.outputs.run }}
     steps:
       - uses: actions/checkout@v7
       - name: Check that the tag matches the app version
@@ -19,22 +25,55 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match the app version $app" >&2
             exit 1
           fi
+      - name: Find the installers already built for this commit
+        id: prebuilt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=
+          # The checked-out commit; for an annotated tag, not the tag object.
+          sha=$(git rev-parse HEAD)
+          # A tag pushed together with its commit can arrive before that run starts.
+          for _ in 1 2 3 4; do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow installers.yml --commit "$sha" \
+              --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          [ -n "$run" ] || exit 0
+          conclusion=
+          while [ -z "$conclusion" ]; do
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // ""')
+            [ -n "$conclusion" ] || sleep 15
+          done
+          [ "$conclusion" = success ] || exit 0
+          # Five platforms and the library sources; artifacts expire after a while.
+          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+            --jq '[.artifacts[] | select(.expired | not)] | length')
+          if [ "$artifacts" = 6 ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; fi
 
   build:
     needs: version
+    if: needs.version.outputs.run == ''
     uses: ./.github/workflows/build.yml
 
   publish:
-    needs: build
+    needs: [version, build]
+    if: >-
+      !cancelled() && needs.version.result == 'success' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: assets
           merge-multiple: true
+          run-id: ${{ needs.version.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Add checksums and notes
         run: |
           mkdir bench
@@ -73,4 +112,5 @@ jobs:
 
   verify:
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     uses: ./.github/workflows/verify.yml

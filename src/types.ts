@@ -188,6 +188,26 @@ export interface Settings {
   silenceSeconds: number;
   levelVolume: boolean;
   targetLufs: number;
+  desktopNotifications: boolean;
+  ntfyTopic: string;
+  ntfyServer: string;
+  ntfyToken: string;
+  aiProvider: "local" | "gemini" | "puter";
+  aiLocalUrl: string;
+  aiLocalKey: string;
+  aiLocalModel: string;
+  aiGeminiKey: string;
+  aiGeminiModel: string;
+  aiPuterToken: string;
+  aiPuterModel: string;
+}
+
+export interface PhotoResult {
+  metadata: AlbumMetadata;
+  notes: string[];
+  model: string;
+  /** The cover shown belongs to another release and should go. */
+  dropCover: boolean;
 }
 
 export interface AppInfo {

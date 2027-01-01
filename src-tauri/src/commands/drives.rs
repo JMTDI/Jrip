@@ -70,6 +70,7 @@ pub fn select_match(app: Shared, drive: String, index: usize) -> Result<(), Stri
         disc.metadata = metadata.clone();
         disc.revision = revision;
         disc.cover = None;
+        disc.own_cover = false;
     });
     app.refresh_hints(&drive);
     app.emit_drives();
@@ -119,12 +120,14 @@ pub fn search_matches(
 #[tauri::command(async)]
 pub fn set_cover(app: Shared, drive: String, path: Option<PathBuf>) -> Result<(), String> {
     let cover = path.as_deref().map(load_cover).transpose()?;
-    app.drives
-        .guard()
+    let mut drives = app.drives.guard();
+    let disc = drives
         .get_mut(&drive)
         .and_then(|s| s.disc.as_mut())
-        .ok_or("There is no disc in this drive")?
-        .cover = cover;
+        .ok_or("There is no disc in this drive")?;
+    disc.own_cover = cover.is_some();
+    disc.cover = cover;
+    drop(drives);
     app.emit_drives();
     Ok(())
 }

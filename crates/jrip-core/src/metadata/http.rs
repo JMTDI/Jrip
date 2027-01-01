@@ -31,6 +31,34 @@ pub struct Client {
     next: Mutex<HashMap<&'static str, Instant>>,
 }
 
+/// An agent using the system's certificates. Requests to this computer never go through a proxy.
+pub(crate) fn agent(url: &str, timeout: Duration) -> Agent {
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::NativeTls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .build();
+    let mut config = Agent::config_builder()
+        .tls_config(tls)
+        .http_status_as_error(false)
+        .user_agent(USER_AGENT)
+        .timeout_global(Some(timeout));
+    if is_loopback(url) {
+        config = config.proxy(None);
+    }
+    config.build().into()
+}
+
+fn is_loopback(url: &str) -> bool {
+    let host = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let host = host.split(['/', '?']).next().unwrap_or_default();
+    let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+    let host = match host.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        None => host.split(':').next().unwrap_or_default(),
+    };
+    host.eq_ignore_ascii_case("localhost") || host == "::1" || host.starts_with("127.")
+}
+
 impl Default for Client {
     fn default() -> Self {
         Self::new()
@@ -39,19 +67,8 @@ impl Default for Client {
 
 impl Client {
     pub fn new() -> Self {
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::NativeTls)
-            .root_certs(RootCerts::PlatformVerifier)
-            .build();
-        let agent = Agent::config_builder()
-            .tls_config(tls)
-            .http_status_as_error(false)
-            .user_agent(USER_AGENT)
-            .timeout_global(Some(Duration::from_secs(25)))
-            .build()
-            .into();
         Client {
-            agent,
+            agent: agent("https://", Duration::from_secs(25)),
             next: Mutex::new(HashMap::new()),
         }
     }

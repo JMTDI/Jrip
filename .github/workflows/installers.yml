@@ -1,0 +1,21 @@
+name: Installers
+
+# Builds, tests and measures every platform's installers. A release tag publishes the ones
+# built here for its commit, so it takes about a minute.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Newer pushes to a pull request replace older runs; each commit on main is built.
+  group: installers-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml

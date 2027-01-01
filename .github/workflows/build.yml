@@ -46,6 +46,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Keyed on the script, so a hit has the finished tools and needs no build setup.
+      - name: Cache bundled libraries
+        id: deps
+        uses: actions/cache@v6
+        with:
+          path: |
+            .deps/src
+            src-tauri/binaries
+            src-tauri/libs
+          key: deps-${{ matrix.name }}-${{ hashFiles('scripts/build-deps.sh') }}
+
       - name: Install Linux packages
         if: runner.os == 'Linux'
         run: |
@@ -54,11 +65,11 @@ jobs:
             nasm pkg-config patchelf xdg-utils libfuse2 xvfb xauth dbus
 
       - name: Install macOS packages
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && steps.deps.outputs.cache-hit != 'true'
         run: brew install nasm pkgconf
 
       - name: Set up MSYS2
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.deps.outputs.cache-hit != 'true'
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
@@ -75,22 +86,14 @@ jobs:
         with:
           key: ${{ matrix.name }}
 
-      - name: Cache bundled libraries
-        uses: actions/cache@v6
-        with:
-          path: |
-            .deps/src
-            .deps/prefix-*
-          key: deps-${{ matrix.name }}-${{ hashFiles('scripts/build-deps.sh') }}
-
       - name: Build FFmpeg and libcdio
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && steps.deps.outputs.cache-hit != 'true'
         run: scripts/build-deps.sh
         env:
           JRIP_BUILD_CACHE: ${{ github.workspace }}/.deps
 
       - name: Build FFmpeg and libcdio (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.deps.outputs.cache-hit != 'true'
         shell: msys2 {0}
         run: JRIP_BUILD_CACHE="$(cygpath -u "$GITHUB_WORKSPACE")/.deps" scripts/build-deps.sh
 

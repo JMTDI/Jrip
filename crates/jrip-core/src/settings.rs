@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::encode::{AudioFormat, Quality};
 use crate::error::{Error, Result};
+use crate::metadata::vision;
+use crate::notify;
 use crate::rip::RipMode;
 use crate::tag::cleanup::FeatStyle;
 use crate::tag::template;
@@ -17,6 +19,16 @@ pub enum Theme {
     System,
     Dark,
     Light,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AiProvider {
+    /// An OpenAI-compatible server on this computer or network (Ollama, LM Studio, llama.cpp).
+    #[default]
+    Local,
+    Gemini,
+    Puter,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,6 +63,22 @@ pub struct Settings {
     pub silence_seconds: f64,
     pub level_volume: bool,
     pub target_lufs: f64,
+    /// Native notifications when a job ends while Jrip is in the background.
+    pub desktop_notifications: bool,
+    /// Push notifications through ntfy; an empty topic turns them off.
+    pub ntfy_topic: String,
+    pub ntfy_server: String,
+    pub ntfy_token: String,
+    /// The service that reads track lists from photos of a CD.
+    pub ai_provider: AiProvider,
+    pub ai_local_url: String,
+    pub ai_local_key: String,
+    /// Empty means a model that can read images, picked from the server's list.
+    pub ai_local_model: String,
+    pub ai_gemini_key: String,
+    pub ai_gemini_model: String,
+    pub ai_puter_token: String,
+    pub ai_puter_model: String,
 }
 
 impl Default for Settings {
@@ -81,6 +109,18 @@ impl Default for Settings {
             silence_seconds: 2.0,
             level_volume: true,
             target_lufs: -18.0,
+            desktop_notifications: true,
+            ntfy_topic: String::new(),
+            ntfy_server: notify::DEFAULT_SERVER.into(),
+            ntfy_token: String::new(),
+            ai_provider: AiProvider::Local,
+            ai_local_url: vision::LOCAL_URL.into(),
+            ai_local_key: String::new(),
+            ai_local_model: String::new(),
+            ai_gemini_key: String::new(),
+            ai_gemini_model: String::new(),
+            ai_puter_token: String::new(),
+            ai_puter_model: String::new(),
         }
     }
 }
@@ -101,6 +141,23 @@ impl Settings {
         }
         if !(-5879..=5879).contains(&self.read_offset) {
             return Err(Error::other("Read offset must be between -5879 and 5879"));
+        }
+        let topic = self.ntfy_topic.trim();
+        if !topic.is_empty() && !notify::valid_topic(topic) {
+            return Err(Error::other(
+                "ntfy topic: use up to 64 letters, numbers, - or _",
+            ));
+        }
+        for (name, url) in [
+            ("ntfy server", &self.ntfy_server),
+            ("Local AI server", &self.ai_local_url),
+        ] {
+            let url = url.trim();
+            if !url.is_empty() && !url.starts_with("http://") && !url.starts_with("https://") {
+                return Err(Error::other(format!(
+                    "{name}: the address must start with http:// or https://"
+                )));
+            }
         }
         Ok(())
     }

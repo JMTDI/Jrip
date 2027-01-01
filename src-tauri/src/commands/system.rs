@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 
+use jrip_core::notify::{self, Notification};
 use jrip_core::settings::Settings;
 use serde::Serialize;
 
-use super::{Shared, text};
+use super::{Shared, blocking, text};
+use crate::alerts;
 use crate::state::Guard;
 
 const LICENSES: &str = include_str!("../../../THIRD_PARTY_LICENSES.md");
@@ -63,6 +65,27 @@ pub fn save_settings(app: Shared, settings: Settings) -> Result<Settings, String
     settings.save(&app.settings_path()).map_err(text)?;
     *app.settings.guard() = settings.clone();
     Ok(settings)
+}
+
+/// Sends a test through the settings on screen, saved or not.
+#[tauri::command]
+pub async fn test_notification(settings: Settings) -> Result<(), String> {
+    blocking(move || {
+        settings.validate().map_err(text)?;
+        let push = notify::ntfy_enabled(&settings);
+        if !settings.desktop_notifications && !push {
+            return Err("Turn on desktop notifications or set an ntfy topic first".into());
+        }
+        let notification = Notification::test();
+        if settings.desktop_notifications {
+            alerts::show(&notification)?;
+        }
+        if push {
+            notify::send_ntfy(&settings, &notification).map_err(text)?;
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// Called once the first screen is drawn; records startup time for benchmarks.

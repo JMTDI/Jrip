@@ -1,12 +1,13 @@
 {
   "name": "jrip",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:quick": "tauri build --config src-tauri/tauri.release.conf.json --no-bundle -- --profile quick",
     "test": "vitest run",
     "tauri": "tauri"
   },

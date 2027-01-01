@@ -1,11 +1,13 @@
 //! Album details from MusicBrainz, Cover Art Archive and Discogs, with CD-TEXT
-//! and placeholders when nothing is found. CUETools DB lookups live here too.
+//! and placeholders when nothing is found. CUETools DB lookups and reading track
+//! lists from photos live here too.
 
 pub mod coverart;
 pub mod ctdb;
 pub mod discogs;
 pub mod http;
 pub mod musicbrainz;
+pub mod vision;
 
 use std::sync::Arc;
 

@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, chooseAudio, IMAGE_EXTENSIONS, onFileDrop } from "./api";
+import { api, chooseAudio, isImage, onFileDrop } from "./api";
 import { Menu, type MenuItem } from "./components/Menu";
 import { bookTitle } from "./format";
 import type { AlbumMetadata, AppInfo, Drive, ExportEvent, Progress, Settings, TrackReport } from "./types";
@@ -12,6 +12,7 @@ import { Books, NewBookModal } from "./views/Books";
 import { DiscView } from "./views/Disc";
 import { LibraryView, type LibraryTab } from "./views/Library";
 import { MatchPicker } from "./views/MatchPicker";
+import { PhotoImport } from "./views/PhotoImport";
 import { Retag, type Incoming } from "./views/Retag";
 import { SettingsView } from "./views/Settings";
 
@@ -42,9 +43,6 @@ const TITLES: Record<View["name"], string> = {
   about: "About",
 };
 
-const isImage = (path: string) =>
-  IMAGE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
-
 export function App() {
   const [drives, setDrives] = useState<Drive[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -53,7 +51,7 @@ export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [drafts, setDrafts] = useState<Record<string, { revision: number; metadata: AlbumMetadata }>>({});
-  const [modal, setModal] = useState<"matches" | "newBook" | null>(null);
+  const [modal, setModal] = useState<"matches" | "newBook" | "photos" | null>(null);
   const [exporting, setExporting] = useState<ExportEvent | null>(null);
   const [version, setVersion] = useState(0);
   const [incoming, setIncoming] = useState<Incoming | null>(null);
@@ -67,6 +65,7 @@ export function App() {
   }, [view]);
 
   const drive = drives.find((d) => d.id === selected) ?? drives[0] ?? null;
+  const canImportPhotos = !!drive?.disc && !drive.disc.book && !drive.job;
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 
   const toast = useCallback((text: string) => {
@@ -204,6 +203,7 @@ export function App() {
         b: () => show({ name: "books" }),
         t: () => show({ name: "retag" }),
         o: () => void browseAudio(),
+        p: () => canImportPhotos && setModal("photos"),
       };
       const key = e.key.toLowerCase();
       if (actions[key]) {
@@ -221,6 +221,8 @@ export function App() {
 
   useEffect(() => {
     const subscription = onFileDrop((paths) => {
+      // The photo dialog takes its own drops.
+      if (modal === "photos") return;
       const image = paths.find(isImage);
       const others = paths.filter((p) => !isImage(p));
       if (view.name === "retag") openRetag(others, false, image);
@@ -253,6 +255,7 @@ export function App() {
     { label: "Open audio files…", shortcut: "Ctrl+O", run: () => void browseAudio() },
     null,
     { label: "Choose another match…", shortcut: "Ctrl+M", disabled: !drive?.disc, run: () => setModal("matches") },
+    { label: "Import tracks from a photo…", shortcut: "Ctrl+P", disabled: !canImportPhotos, run: () => setModal("photos") },
     { label: "Rip as an audiobook…", disabled: !drive?.disc || !!drive.job, run: () => setModal("newBook") },
     { label: "Read disc again", shortcut: "Ctrl+R", disabled: !!drive?.job, run: () => void run(api.rescan(drive?.id)) },
     { label: "Eject", shortcut: "Ctrl+E", disabled: !drive || !!drive.job, run: () => drive && void run(api.eject(drive.id)) },
@@ -299,6 +302,7 @@ export function App() {
             onRip={rip}
             onCancel={() => void cancel()}
             onMatches={() => setModal("matches")}
+            onPhotos={() => setModal("photos")}
             onShow={show}
             run={run}
           />
@@ -349,6 +353,24 @@ export function App() {
       </main>
       {modal === "matches" && drive?.disc && (
         <MatchPicker drive={drive} run={run} onClose={() => setModal(null)} />
+      )}
+      {modal === "photos" && canImportPhotos && settings && metadata && (
+        <PhotoImport
+          // A swapped disc starts over, so photos never tag the wrong one.
+          key={`${drive!.id}:${drive!.disc!.discId}`}
+          drive={drive!.id}
+          metadata={metadata}
+          provider={settings.aiProvider}
+          onApply={({ metadata: next, dropCover }) => {
+            edit(next);
+            if (dropCover) void run(api.setCover(drive!.id, null));
+          }}
+          onSettings={() => {
+            setModal(null);
+            show({ name: "settings" });
+          }}
+          onClose={() => setModal(null)}
+        />
       )}
       {modal === "newBook" && drive?.disc && metadata && (
         <NewBookModal

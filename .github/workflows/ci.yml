@@ -31,6 +31,7 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -43,6 +44,37 @@ jobs:
           [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors)
           if ($errors) { $errors | Out-String | Write-Host; exit 1 }
 
+  # Quick feedback on the core; installers.yml tests every platform.
+  test:
+    # Same image as the Linux installer build, which shares the library cache.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Cache bundled libraries
+        id: deps
+        uses: actions/cache@v6
+        with:
+          path: |
+            .deps/src
+            src-tauri/binaries
+            src-tauri/libs
+          key: deps-linux-x86_64-${{ hashFiles('scripts/build-deps.sh') }}
+      - name: Build FFmpeg and libcdio
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm
+          scripts/build-deps.sh
+        env:
+          JRIP_BUILD_CACHE: ${{ github.workspace }}/.deps
+      - run: cargo test -p jrip-core --no-fail-fast
+        env:
+          JRIP_FFMPEG: ${{ github.workspace }}/src-tauri/binaries/jrip-ffmpeg-x86_64-unknown-linux-gnu
+          JRIP_CDIO_LIB: ${{ github.workspace }}/src-tauri/libs/libjripcdio.so
+          JRIP_REQUIRE_CDIO: 1
+
   live-services:
     runs-on: ubuntu-24.04
     # A metadata service being down should not fail the build.
@@ -52,6 +84,3 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p jrip-core --test live -- --ignored --nocapture
-
-  build:
-    uses: ./.github/workflows/build.yml

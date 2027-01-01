@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod alerts;
 mod commands;
 mod jobs;
 mod monitor;
@@ -10,8 +11,9 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use tauri::Manager;
+use tauri::webview::{PermissionKind, PermissionResponse};
 
-use commands::{books, drives, library, retag, system};
+use commands::{ai, books, drives, library, retag, system};
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
 
@@ -35,12 +37,38 @@ fn library_dirs(resources: Option<PathBuf>) -> Vec<PathBuf> {
     dirs
 }
 
+/// WebKitGTK leaves cameras off unless asked. `JRIP_MOCK_CAMERA` gives tests a fake one.
+#[cfg(target_os = "linux")]
+fn enable_camera(window: &tauri::WebviewWindow) {
+    let mock = std::env::var_os("JRIP_MOCK_CAMERA").is_some();
+    let result = window.with_webview(move |webview| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(settings) = webview.inner().settings() {
+            settings.set_enable_media_stream(true);
+            settings.set_enable_mock_capture_devices(mock);
+        }
+    });
+    if let Err(e) = result {
+        eprintln!("The camera could not be enabled: {e}");
+    }
+}
+
 fn main() {
     STARTED.get_or_init(Instant::now);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Only Jrip's own page is loaded, and only the photo dialog asks for the camera.
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Camera => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
         .setup(|app| {
+            alerts::init();
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                enable_camera(&window);
+            }
             let data_dir = match std::env::var_os("JRIP_DATA_DIR") {
                 Some(dir) => PathBuf::from(dir),
                 None => app.path().app_data_dir()?,
@@ -71,6 +99,9 @@ fn main() {
             system::get_settings,
             system::default_settings,
             system::save_settings,
+            system::test_notification,
+            ai::read_photos,
+            ai::ai_models,
             drives::get_drives,
             drives::rescan,
             drives::select_match,

@@ -31,6 +31,7 @@ interface Props {
   onRip: (asMusic?: boolean) => void;
   onCancel: () => void;
   onMatches: () => void;
+  onPhotos: () => void;
   onShow: (view: View) => void;
   run: Run;
 }
@@ -182,6 +183,7 @@ function DiscDetails({
   onRip,
   onCancel,
   onMatches,
+  onPhotos,
   onShow,
   run,
 }: Props & { drive: Drive; metadata: AlbumMetadata }) {
@@ -195,6 +197,8 @@ function DiscDetails({
     (job?.reports ?? (drive.last?.type === "music" ? drive.last.tracks : [])).map((r) => [r.track, r]),
   );
   const match = disc.selected !== null ? disc.matches[disc.selected] : null;
+  // A photo of another release drops the matched release from the details.
+  const replaced = !!match && !(match.source === "discogs" ? metadata.discogsRelease : metadata.musicbrainzRelease);
   const waiting = disc.identifying && disc.matches.length === 0;
 
   const change = (patch: Partial<AlbumMetadata>) => onEdit({ ...metadata, ...patch });
@@ -207,6 +211,7 @@ function DiscDetails({
   };
 
   const tools = [
+    { label: "Import tracks from a photo…", run: onPhotos },
     {
       label: "Clean up tags",
       run: () => void run(api.cleanMetadata(metadata).then(onEdit)),
@@ -240,13 +245,15 @@ function DiscDetails({
         <div className="small muted">
           {disc.identifying
             ? "Looking up disc…"
-            : match
-              ? match.source === "discogs"
-                ? "Matched on Discogs"
-                : "Matched on MusicBrainz"
-              : disc.cdText
-                ? "Details from CD-Text"
-                : "No match found"}
+            : replaced
+              ? "Details from a photo"
+              : match
+                ? match.source === "discogs"
+                  ? "Matched on Discogs"
+                  : "Matched on MusicBrainz"
+                : disc.cdText
+                  ? "Details from CD-Text"
+                  : "No match found"}
           {disc.cover && !locked && (
             <>
               {" · "}
@@ -393,9 +400,14 @@ function DiscDetails({
                     </button>
                   )}
                   {disc.matches.length === 0 && !disc.identifying && (
-                    <button className="link" onClick={onMatches}>
-                      Search by name
-                    </button>
+                    <>
+                      <button className="link" onClick={onMatches}>
+                        Search by name
+                      </button>
+                      <button className="link" onClick={onPhotos}>
+                        Read from a photo
+                      </button>
+                    </>
                   )}
                   <Menu label="Tag tools ▾" items={tools} />
                 </>

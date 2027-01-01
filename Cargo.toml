@@ -3,7 +3,7 @@ members = ["crates/jrip-core", "src-tauri"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/JMTDI/Jrip"
@@ -14,3 +14,10 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# `npm run build:quick`, for trying changes: much faster to build, but a bigger binary.
+[profile.quick]
+inherits = "release"
+codegen-units = 16
+incremental = true
+lto = false

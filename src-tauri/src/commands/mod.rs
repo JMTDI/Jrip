@@ -1,5 +1,6 @@
 //! Commands the UI calls. Slow ones run off the main thread.
 
+pub mod ai;
 pub mod books;
 pub mod drives;
 pub mod library;
@@ -18,6 +19,15 @@ pub type Shared<'a> = State<'a, Arc<App>>;
 
 pub fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+
+/// Runs slow work on a thread that may block, such as a model reading photos.
+pub async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(text)?
 }
 
 /// Loads a JPEG or PNG chosen or dropped by the user.

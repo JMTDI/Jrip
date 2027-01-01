@@ -27,6 +27,9 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
   - [x] CI green on all five platforms (run 53151210906): tests, installers, install check and measurements.
   - [x] v0.1.0 and v0.1.1 released; all "Verify install" jobs passed (including the 0.1.0 to 0.1.1 update),
         measured numbers in README
+- [x] v0.2.0 (tested): desktop and ntfy notifications; track lists from photos (local AI, Gemini, Puter); faster
+      builds (`npm run build:quick`, releases publish the installers built on push). Photo import checked with a real
+      local model (Qwen2.5-VL 3B, llama.cpp): 8/8 titles, about 7 minutes on 4 CPU cores.
 
 ## Layout
 
@@ -36,7 +39,8 @@ src-tauri/          thin Tauri shell: commands, events, state
 src/                React + TypeScript UI
 scripts/            build-deps.sh (minimal FFmpeg + libcdio), licenses.mjs, bench.mjs (size/startup/memory/check),
                     report.mjs (release notes table)
-.github/workflows/  ci.yml (push), release.yml (v* tags), build.yml (shared matrix), verify.yml (one-line installs)
+.github/workflows/  ci.yml (push: lint, core tests), installers.yml (push: build.yml), release.yml (v* tags),
+                    build.yml (platform matrix), verify.yml (one-line installs)
 install.sh, install.ps1
 ```
 
@@ -62,6 +66,14 @@ install.sh, install.ps1
 - Builds are unsigned (no signing certificates available); macOS builds are ad-hoc signed.
 - Installs are per user, so no administrator rights are needed (macOS falls back to `~/Applications`).
   On Linux without WebKitGTK 4.1, `install.sh` uses the AppImage and lists any other missing system libraries.
+- Notifications: desktop ones only while the window is unfocused; phone ones through ntfy (off until a topic is set).
+- Photo import uses the OpenAI-compatible chat API for all three services, with photos scaled to at most 2000 px.
+  Nothing changes until the user confirms the review; a photo of another album also drops the matched release ids,
+  year, genre, barcode, disc numbers and cover art.
+- Releases keep fat LTO for a small download (without LTO the binary is about 47% larger). Faster instead: the
+  Installers workflow builds on every push, and a tag publishes those files.
+- The Rejoicify catalog (rejoicemusic.org) is not used: its terms forbid automated access and copying. It needs
+  Rejoice Music's written permission.
 
 ## Unfinished or untested
 
@@ -70,6 +82,9 @@ install.sh, install.ps1
 - CUETools DB matching has not been checked against a real disc, and the usage-terms question is unanswered.
 - AccurateRip is not implemented; it needs permission.
 - Discogs has only been tested against a fake server, never with a real token.
+- Gemini and Puter photo import have only been tested against a fake server, never with real keys.
+- The camera and notifications are untested on real hardware, and on macOS and Windows (CI only checks that the app
+  starts). The Linux AppImage may not be able to use a camera.
 - Builds are not signed or notarized, so macOS and Windows warn about manually downloaded installers.
 
 ## Environment notes (development machine)

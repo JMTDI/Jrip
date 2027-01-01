@@ -1,6 +1,6 @@
 //! Metadata services against a local HTTP server.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -8,14 +8,20 @@ use std::time::{Duration, Instant};
 
 use jrip_core::disc::mock::MockDisc;
 use jrip_core::disc::{DiscInfo, DiscReader, DriveProvider, Toc};
+use jrip_core::metadata::vision;
 use jrip_core::metadata::{Endpoints, MatchSource, Metadata};
+use jrip_core::model::AlbumMetadata;
+use jrip_core::notify::{self, Notification};
 use jrip_core::rip::verify::VerificationDb;
-use jrip_core::settings::Settings;
+use jrip_core::rip::{TrackReport, TrackStatus};
+use jrip_core::settings::{AiProvider, Settings};
+use serde_json::Value;
 
 #[derive(Clone)]
 struct Request {
     path: String,
     headers: Vec<String>,
+    body: Vec<u8>,
     at: Instant,
 }
 
@@ -65,6 +71,12 @@ impl Server {
                     }
                     headers.push(line.trim().to_ascii_lowercase());
                 }
+                let length = headers
+                    .iter()
+                    .find_map(|h| h.strip_prefix("content-length:"))
+                    .map_or(0, |l| l.trim().parse().unwrap());
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
                 let request = Request {
                     path: first
                         .split_whitespace()
@@ -72,6 +84,7 @@ impl Server {
                         .unwrap_or_default()
                         .to_string(),
                     headers,
+                    body,
                     at: Instant::now(),
                 };
                 let r = handler(&request);
@@ -390,4 +403,225 @@ fn ctdb_entries_are_read() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].confidence, 12);
     assert_eq!(entries[0].track_crcs, vec![0x0a1b2c3d, 0xff00ff00]);
+}
+
+const PHOTO: &str = "data:image/jpeg;base64,/9j/AAA=";
+
+fn local_ai(url: &str) -> vision::Endpoint {
+    vision::Endpoint::from_settings(&Settings {
+        ai_local_url: url.into(),
+        ..Settings::default()
+    })
+    .unwrap()
+}
+
+fn chat(content: &str) -> Reply {
+    json(
+        serde_json::json!({
+            "choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]
+        })
+        .to_string(),
+    )
+}
+
+#[test]
+fn a_photo_of_the_case_fills_in_the_track_list() {
+    let server = Server::start(|r| {
+        if r.path == "/v1/models" {
+            json(r#"{"object":"list","data":[{"id":"qwen3-coder-30b"},{"id":"gemma-4-26b"}]}"#)
+        } else {
+            chat(concat!(
+                "<think>The case says {\"album\": \"x\"}</think>\n```json\n",
+                r#"{"album":"NOW THAT'S MUSIC","albumArtist":"various","year":"1999 remaster","tracks":["#,
+                r#"{"number":1,"title":"FIRST SONG","artist":"SOME BAND","length":"0:40"},"#,
+                r#"{"number":2,"title":"Second Song","artist":"Other feat. Guest"},"#,
+                r#"{"number":3,"title":"Third Song","artist":"Last"},"#,
+                r#"{"number":4,"title":"Hidden Song"}]}"#,
+                "\n```"
+            ))
+        }
+    });
+    let info = disc();
+    let tracks: Vec<(u8, f64)> = info
+        .toc
+        .audio_track_numbers()
+        .into_iter()
+        .map(|n| (n, info.toc.track_seconds(n)))
+        .collect();
+
+    let (listing, model) =
+        vision::read_photos(&local_ai(&server.url), &[PHOTO.into()], &tracks).unwrap();
+    assert_eq!(model, "gemma-4-26b");
+    let (metadata, notes) = vision::apply(
+        &listing,
+        &AlbumMetadata::from_disc(&info),
+        &tracks,
+        &Settings::default(),
+    );
+    assert_eq!(metadata.album, "Now That's Music");
+    assert_eq!(metadata.album_artist, "Various Artists");
+    assert!(metadata.compilation);
+    assert_eq!(metadata.year, Some(1999));
+    assert_eq!(metadata.tracks[0].title, "First Song");
+    assert_eq!(metadata.tracks[0].artist, "Some Band");
+    assert_eq!(metadata.tracks[1].artist, "Other feat. Guest");
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("4 tracks; this disc has 3"), "{notes:?}");
+
+    let requests = server.requests.lock().unwrap();
+    let last = requests.last().unwrap();
+    assert_eq!(last.path, "/v1/chat/completions");
+    let body: Value = serde_json::from_slice(&last.body).unwrap();
+    let content = &body["messages"][0]["content"];
+    let prompt = content[0]["text"].as_str().unwrap();
+    assert!(
+        prompt.contains("3 audio tracks, lasting 0:40, 0:53, 0:33"),
+        "{prompt}"
+    );
+    assert_eq!(content[1]["image_url"]["url"], PHOTO);
+}
+
+#[test]
+fn a_photo_of_another_album_drops_the_matched_details() {
+    let info = disc();
+    let tracks: Vec<(u8, f64)> = info
+        .toc
+        .audio_track_numbers()
+        .into_iter()
+        .map(|n| (n, info.toc.track_seconds(n)))
+        .collect();
+    let mut matched = AlbumMetadata::from_disc(&info);
+    matched.album = "The Dark Side of the Moon".into();
+    matched.album_artist = "Pink Floyd".into();
+    matched.year = Some(1973);
+    matched.genre = "Rock".into();
+    matched.barcode = "5099902987613".into();
+    matched.musicbrainz_release = "release-id".into();
+    let apply = |album: &str, artist: &str| {
+        let listing = vision::Listing {
+            album: album.into(),
+            album_artist: artist.into(),
+            ..Default::default()
+        };
+        let other = vision::shows_other_release(&listing, &matched);
+        let (metadata, _) = vision::apply(&listing, &matched, &tracks, &Settings::default());
+        (other, metadata)
+    };
+
+    let (other, m) = apply("The Paper Lantern Sessions", "Marlowe & the Tides");
+    assert!(other);
+    assert_eq!((m.year, m.genre.as_str()), (None, ""));
+    assert!(m.barcode.is_empty() && m.musicbrainz_release.is_empty());
+
+    // The same title by someone else is another release too.
+    assert!(apply("The Dark Side of the Moon", "Easy Star All-Stars").0);
+
+    let (other, m) = apply("Dark Side Of The Moon (Remastered)", "Pink Floyd");
+    assert!(!other);
+    assert_eq!((m.year, m.genre.as_str()), (Some(1973), "Rock"));
+}
+
+#[test]
+fn photo_reading_problems_are_explained() {
+    let read = |endpoint: &vision::Endpoint| {
+        vision::read_photos(endpoint, &[PHOTO.into()], &[(1, 200.0)])
+            .unwrap_err()
+            .to_string()
+    };
+
+    let closed = {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", listener.local_addr().unwrap())
+    };
+    let error = read(&local_ai(&closed));
+    assert!(error.contains("No AI server answers"), "{error}");
+
+    let text_only = Server::start(|r| {
+        if r.path.ends_with("/models") {
+            json(r#"{"data":[{"id":"text-only"}]}"#)
+        } else {
+            reply(
+                500,
+                "application/json",
+                r#"{"error":{"message":"image input is not supported"}}"#,
+            )
+        }
+    });
+    let error = read(&local_ai(&text_only.url));
+    assert!(
+        error.contains("image input is not supported. Choose a model that can read images"),
+        "{error}"
+    );
+
+    let blind = Server::start(|r| {
+        if r.path.ends_with("/models") {
+            json(r#"{"data":[{"id":"llava"}]}"#)
+        } else {
+            chat("I can't see a track list here.")
+        }
+    });
+    let error = read(&local_ai(&blind.url));
+    assert!(error.contains("No track list"), "{error}");
+
+    let no_key = vision::Endpoint::from_settings(&Settings {
+        ai_provider: AiProvider::Gemini,
+        ..Settings::default()
+    });
+    assert!(no_key.unwrap_err().to_string().contains("Gemini API key"));
+}
+
+#[test]
+fn ntfy_messages_are_published_as_json() {
+    let server = Server::start(|r| {
+        if r.headers
+            .contains(&"authorization: bearer tk_secret".to_string())
+        {
+            json("{}")
+        } else {
+            reply(403, "application/json", r#"{"error":"forbidden"}"#)
+        }
+    });
+    let settings = Settings {
+        ntfy_server: server.url.clone(),
+        ntfy_topic: "jrip-test".into(),
+        ntfy_token: "tk_secret".into(),
+        ..Settings::default()
+    };
+    let report = |track, status| TrackReport {
+        track,
+        status,
+        reason: String::new(),
+        crc32: 0,
+        confidence: None,
+        skipped_sectors: 0,
+        samples: 0,
+    };
+    let tracks = [
+        report(1, TrackStatus::Verified),
+        report(2, TrackStatus::Check),
+        report(3, TrackStatus::Check),
+    ];
+    let notification = Notification::music_done("Abbey Road", "The Beatles", &tracks, &[]);
+    notify::send_ntfy(&settings, &notification).unwrap();
+    let body: Value = serde_json::from_slice(&server.requests.lock().unwrap()[0].body).unwrap();
+    assert_eq!(body["topic"], "jrip-test");
+    assert_eq!(body["title"], "Ripped: Abbey Road");
+    assert_eq!(
+        body["message"],
+        "The Beatles · 3 tracks. Check tracks 2 and 3."
+    );
+    assert_eq!(body["priority"], 4);
+
+    let anonymous = Settings {
+        ntfy_token: String::new(),
+        ..settings.clone()
+    };
+    let error = notify::send_ntfy(&anonymous, &Notification::test()).unwrap_err();
+    assert!(error.to_string().contains("forbidden"), "{error}");
+
+    let bad_topic = Settings {
+        ntfy_topic: "my topic".into(),
+        ..settings
+    };
+    assert!(bad_topic.validate().is_err());
 }

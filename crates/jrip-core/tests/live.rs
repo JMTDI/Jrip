@@ -1,12 +1,16 @@
-//! Real MusicBrainz, Cover Art Archive and CUETools DB requests. Not run by default:
+//! Real MusicBrainz, Cover Art Archive, CUETools DB and ntfy requests. Not run by default:
 //! `cargo test -p jrip-core --test live -- --ignored --nocapture`
 
 use std::collections::BTreeMap;
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jrip_core::disc::{DiscInfo, Toc, TocTrack};
 use jrip_core::metadata::Metadata;
+use jrip_core::notify::{self, Notification};
 use jrip_core::rip::verify::VerificationDb;
 use jrip_core::settings::Settings;
+use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 // The example disc from the MusicBrainz web service documentation.
 fn example_disc() -> DiscInfo {
@@ -59,4 +63,47 @@ fn looks_up_a_disc_online() {
         .lookup(&info.toc)
         .expect("CUETools DB request");
     println!("CUETools DB: {} entries", entries.len());
+}
+
+#[test]
+#[ignore = "uses the network"]
+fn publishes_to_ntfy() {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let settings = Settings {
+        ntfy_topic: format!("jrip-test-{nanos:x}"),
+        ..Settings::default()
+    };
+    assert!(notify::ntfy_enabled(&settings));
+    notify::send_ntfy(&settings, &Notification::test()).expect("ntfy publish");
+
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::NativeTls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .build();
+    let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
+    let url = format!(
+        "{}/{}/json?poll=1&since=all",
+        notify::DEFAULT_SERVER,
+        settings.ntfy_topic
+    );
+    // ntfy.sh caches messages in batches, so the first poll may come too early.
+    let mut messages = String::new();
+    for _ in 0..10 {
+        thread::sleep(Duration::from_secs(1));
+        messages = agent
+            .get(&url)
+            .call()
+            .expect("ntfy poll")
+            .body_mut()
+            .read_to_string()
+            .unwrap();
+        if !messages.trim().is_empty() {
+            break;
+        }
+    }
+    println!("ntfy.sh: {}", messages.trim());
+    assert!(messages.contains("\"title\":\"Jrip test\""), "{messages}");
 }

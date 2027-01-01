@@ -13,6 +13,7 @@ import type {
   CleanupOptions,
   Drive,
   Library,
+  PhotoResult,
   ScannedFile,
   Settings,
   SpellingGroup,
@@ -26,6 +27,10 @@ export const api = {
   settings: () => invoke<Settings>("get_settings"),
   defaultSettings: () => invoke<Settings>("default_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  testNotification: (settings: Settings) => invoke<void>("test_notification", { settings }),
+  aiModels: (settings: Settings) => invoke<string[]>("ai_models", { settings }),
+  readPhotos: (drive: string, metadata: AlbumMetadata, images: string[]) =>
+    invoke<PhotoResult>("read_photos", { drive, metadata, images }),
 
   drives: () => invoke<Drive[]>("get_drives"),
   rescan: (drive?: string) => invoke<void>("rescan", { drive }),
@@ -96,9 +101,14 @@ export const AUDIO_EXTENSIONS = [
   "wma",
 ];
 export const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png"];
+export const isImage = (path: string) =>
+  IMAGE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
 
 export const chooseImage = () =>
   open({ filters: [{ name: "Image", extensions: IMAGE_EXTENSIONS }] });
+
+export const chooseImages = () =>
+  open({ multiple: true, filters: [{ name: "Image", extensions: IMAGE_EXTENSIONS }] });
 
 export const chooseFolder = (title: string) => open({ directory: true, title });
 

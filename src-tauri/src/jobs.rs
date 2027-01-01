@@ -12,6 +12,7 @@ use jrip_core::encode::AudioFormat;
 use jrip_core::job::{self, AlbumJob, JobContext, JobResult};
 use jrip_core::library::{Kind, Record};
 use jrip_core::model::AlbumMetadata;
+use jrip_core::notify::Notification;
 use jrip_core::rip::verify::VerificationDb;
 use jrip_core::rip::{RipEvent, RipStage, TrackReport};
 use jrip_core::settings::Settings;
@@ -19,6 +20,7 @@ use jrip_core::tag::Cover;
 use serde::Serialize;
 use tauri::Emitter;
 
+use crate::alerts;
 use crate::state::{App, Guard, Job};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -59,6 +61,36 @@ impl Outcome {
             title: title.to_string(),
             message: error.to_string(),
             cancelled: matches!(error, jrip_core::Error::Cancelled),
+        }
+    }
+
+    /// Nothing to tell when the user cancelled.
+    fn notification(&self) -> Option<Notification> {
+        match self {
+            Outcome::Music {
+                album,
+                artist,
+                tracks,
+                warnings,
+                ..
+            } => Some(Notification::music_done(album, artist, tracks, warnings)),
+            Outcome::Book {
+                title,
+                disc_number,
+                next_disc,
+                problems,
+                ..
+            } => Some(Notification::book_disc_done(
+                title,
+                *disc_number,
+                *next_disc,
+                problems,
+            )),
+            Outcome::Failed {
+                title,
+                message,
+                cancelled,
+            } => (!cancelled).then(|| Notification::failed(title, message)),
         }
     }
 }
@@ -176,7 +208,8 @@ fn claim(
 }
 
 /// `ejected` drops the disc right away, so a swapped disc is always read again.
-fn finish(app: &App, drive: &str, outcome: Outcome, ejected: bool) {
+fn finish(app: &Arc<App>, drive: &str, outcome: Outcome, ejected: bool) {
+    let notification = outcome.notification();
     if let Some(slot) = app.drives.guard().get_mut(drive) {
         slot.job = None;
         slot.last = Some(outcome);
@@ -189,6 +222,9 @@ fn finish(app: &App, drive: &str, outcome: Outcome, ejected: bool) {
     }
     app.refresh_hints(drive);
     app.emit_drives();
+    if let Some(notification) = notification {
+        alerts::send(app, notification);
+    }
 }
 
 pub fn cancel(app: &App, drive: &str) {
@@ -465,7 +501,21 @@ pub fn start_export(app: &Arc<App>, book: &str) -> Result<(), String> {
         };
         app.busy_books.guard().remove(&id);
         *app.export.guard() = None;
+        let notification = match &event {
+            ExportEvent::Done { warnings, .. } => {
+                Some(Notification::export_done(&project.info.title, warnings))
+            }
+            ExportEvent::Failed {
+                message,
+                cancelled: false,
+                ..
+            } => Some(Notification::export_failed(&project.info.title, message)),
+            _ => None,
+        };
         let _ = app.handle.emit("export", event);
+        if let Some(notification) = notification {
+            alerts::send(&app, notification);
+        }
     });
     Ok(())
 }

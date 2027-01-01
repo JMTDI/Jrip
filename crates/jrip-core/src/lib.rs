@@ -8,6 +8,7 @@ pub mod job;
 pub mod library;
 pub mod metadata;
 pub mod model;
+pub mod notify;
 pub mod retag;
 pub mod rip;
 pub mod settings;

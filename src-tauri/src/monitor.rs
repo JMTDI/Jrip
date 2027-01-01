@@ -123,6 +123,7 @@ fn read_disc(app: &Arc<App>, drive: &str) -> bool {
                     selected: None,
                     metadata,
                     cover: None,
+                    own_cover: false,
                     errors: Vec::new(),
                     duplicates: Vec::new(),
                     book: None,

@@ -15,6 +15,19 @@ const KBPS: Partial<Record<AudioFormat, [keyof Quality, number[]]>> = {
 const TOKENS =
   "{albumartist} {artist} {album} {year} {genre} {disc} {discs} {track} {title} {author} {narrator} {series} {seriesnum} {composer} {chapter}";
 
+const AI_FIELDS = {
+  local: { key: "aiLocalKey", model: "aiLocalModel" },
+  gemini: { key: "aiGeminiKey", model: "aiGeminiModel" },
+  puter: { key: "aiPuterToken", model: "aiPuterModel" },
+} as const;
+
+/** The settings a model list depends on, so a stale list is not offered. */
+const aiSource = (s: Settings) => [s.aiProvider, s.aiLocalUrl, s[AI_FIELDS[s.aiProvider].key]].join("\n");
+
+/** Anyone who knows an ntfy topic can read it, so make it hard to guess. */
+const randomTopic = () =>
+  "jrip-" + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("");
+
 export function SettingsView({
   settings,
   info,
@@ -29,12 +42,25 @@ export function SettingsView({
   const [draft, setDraft] = useState(settings);
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
   useEffect(() => setDraft(settings), [settings]);
+  const [models, setModels] = useState<{ source: string; list: string[] } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [tested, setTested] = useState("");
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const quality = (key: keyof Quality, value: Quality[keyof Quality]) =>
     set("quality", { ...draft.quality, [key]: value });
 
   const save = () => void run(api.saveSettings(draft).then(onSaved));
+
+  const testNotification = () =>
+    void run(api.testNotification(draft).then(() => setTested(JSON.stringify(draft))));
+
+  const checkAi = async () => {
+    setChecking(true);
+    const source = aiSource(draft);
+    await run(api.aiModels(draft).then((list) => setModels({ source, list })));
+    setChecking(false);
+  };
 
   const toggle = (key: BooleanKey, label: string, hint?: ReactNode) => (
     <>
@@ -46,10 +72,18 @@ export function SettingsView({
     </>
   );
 
-  const text = (key: TextKey, label: string, placeholder = "") => (
+  const text = (key: TextKey, label: string, placeholder = "", password = false) => (
     <>
       <label htmlFor={key}>{label}</label>
-      <input id={key} value={draft[key]} placeholder={placeholder} onChange={(e) => set(key, e.target.value)} />
+      <input
+        id={key}
+        type={password ? "password" : "text"}
+        autoComplete="off"
+        spellCheck={false}
+        value={draft[key]}
+        placeholder={placeholder}
+        onChange={(e) => set(key, e.target.value)}
+      />
     </>
   );
 
@@ -72,6 +106,15 @@ export function SettingsView({
     const folder = await chooseFolder(title);
     if (typeof folder === "string") set(key, folder);
   };
+
+  const link = (url: string, label: string) => (
+    <button type="button" className="link" onClick={() => void run(openLink(url))}>
+      {label}
+    </button>
+  );
+
+  const aiModel = AI_FIELDS[draft.aiProvider].model;
+  const listed = models?.source === aiSource(draft) ? models.list : null;
 
   const bitrate = (format: AudioFormat, label: string) => {
     const entry = KBPS[format];
@@ -222,6 +265,109 @@ export function SettingsView({
         </div>
       </div>
 
+      <h2>Notifications</h2>
+      <div className="card form">
+        {toggle("desktopNotifications", "Notify me when a job ends", "Only while Jrip is in the background.")}
+        <label htmlFor="ntfyTopic">ntfy topic</label>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <input
+            id="ntfyTopic"
+            className="grow"
+            autoComplete="off"
+            spellCheck={false}
+            value={draft.ntfyTopic}
+            placeholder="Off"
+            onChange={(e) => set("ntfyTopic", e.target.value)}
+          />
+          <button type="button" onClick={() => set("ntfyTopic", randomTopic())}>
+            Generate
+          </button>
+        </div>
+        <div className="hint">
+          For push notifications on your phone, subscribe to this topic in the {link("https://ntfy.sh", "ntfy app")}.
+          Anyone who knows the topic can read it, so keep it hard to guess.
+        </div>
+        {draft.ntfyTopic.trim() !== "" && (
+          <>
+            {text("ntfyServer", "ntfy server", "https://ntfy.sh")}
+            {text("ntfyToken", "Access token", "Only for protected topics", true)}
+          </>
+        )}
+        <span />
+        <div className="row">
+          <button type="button" onClick={testNotification}>
+            Send a test
+          </button>
+          {tested === JSON.stringify(draft) && <span className="muted small">Sent.</span>}
+        </div>
+      </div>
+
+      <h2>Track lists from photos</h2>
+      <div className="card form">
+        <label htmlFor="aiProvider">AI service</label>
+        <select
+          id="aiProvider"
+          value={draft.aiProvider}
+          onChange={(e) => set("aiProvider", e.target.value as Settings["aiProvider"])}
+        >
+          <option value="local">Local AI (Ollama, LM Studio, llama.cpp…)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="puter">Puter</option>
+        </select>
+        {draft.aiProvider === "local" && (
+          <>
+            {text("aiLocalUrl", "Server address", "http://localhost:11434/v1")}
+            {text("aiLocalKey", "API key", "Only if the server needs one", true)}
+          </>
+        )}
+        {draft.aiProvider === "gemini" && (
+          <>
+            {text("aiGeminiKey", "API key", "", true)}
+            <div className="hint">{link("https://aistudio.google.com/apikey", "Create a Gemini API key")}.</div>
+          </>
+        )}
+        {draft.aiProvider === "puter" && (
+          <>
+            {text("aiPuterToken", "Auth token", "", true)}
+            <div className="hint">
+              {link("https://puter.com/dashboard#account", "Create a token on your Puter account page")}.
+            </div>
+          </>
+        )}
+        <label htmlFor={aiModel}>Model</label>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          {listed ? (
+            <select id={aiModel} className="grow" value={draft[aiModel]} onChange={(e) => set(aiModel, e.target.value)}>
+              <option value="">Automatic</option>
+              {[...new Set([draft[aiModel], ...listed])].filter(Boolean).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id={aiModel}
+              className="grow"
+              autoComplete="off"
+              spellCheck={false}
+              value={draft[aiModel]}
+              placeholder="Automatic"
+              onChange={(e) => set(aiModel, e.target.value)}
+            />
+          )}
+          <button type="button" disabled={checking} onClick={() => void checkAi()}>
+            {checking ? "Checking…" : "Check connection"}
+          </button>
+        </div>
+        <div className="hint">
+          {listed && `Connected: ${listed.length} ${listed.length === 1 ? "model" : "models"}. `}
+          {draft.aiProvider === "local"
+            ? "Needs a model that reads images. Photos go only to this server."
+            : "Photos are sent to this service only when you import them."}
+        </div>
+      </div>
+
       <h2>Audiobooks</h2>
       <div className="card form">
         {number("silenceDb", "Pause level (dB)", 1, "Quieter than this counts as a pause.")}
@@ -270,4 +416,10 @@ type TextKey =
   | "compilationTemplate"
   | "bookTemplate"
   | "bookMp3Template"
-  | "ffmpegPath";
+  | "ffmpegPath"
+  | "ntfyServer"
+  | "ntfyToken"
+  | "aiLocalUrl"
+  | "aiLocalKey"
+  | "aiGeminiKey"
+  | "aiPuterToken";

@@ -90,6 +90,8 @@ pub struct Disc {
     pub selected: Option<usize>,
     pub metadata: AlbumMetadata,
     pub cover: Option<Cover>,
+    /// The user chose the cover, so a photo of another album keeps it.
+    pub own_cover: bool,
     pub errors: Vec<String>,
     pub duplicates: Vec<Duplicate>,
     pub book: Option<BookHint>,

@@ -37,7 +37,7 @@ The user interface uses the operating system's web view: WebView2 on Windows
 - CUETools DB is queried read-only for verification.
 - AccurateRip is not used: it needs the author's permission.
 
-## Rust crates (365)
+## Rust crates (368)
 
 | Component | Version | License | Source |
 | --- | --- | --- | --- |
@@ -204,6 +204,7 @@ The user interface uses the operating system's web view: WebView2 on Windows
 | lofty | 0.26.0 | MIT OR Apache-2.0 | https://github.com/Serial-ATA/lofty-rs |
 | lofty_attr | 0.14.0 | MIT OR Apache-2.0 | https://github.com/Serial-ATA/lofty-rs |
 | log | 0.4.35 | MIT OR Apache-2.0 | https://github.com/rust-lang/log |
+| mac-notification-sys | 0.6.16 | MIT/Apache-2.0 | https://github.com/h4llow3En/mac-notification-sys |
 | markup5ever | 0.40.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | memchr | 2.8.4 | Unlicense OR MIT | https://github.com/BurntSushi/memchr |
 | memoffset | 0.9.1 | MIT | https://github.com/Gilnaa/memoffset |
@@ -213,6 +214,7 @@ The user interface uses the operating system's web view: WebView2 on Windows
 | muda | 0.22.3 | Apache-2.0 OR MIT | https://github.com/tauri-apps/muda |
 | native-tls | 0.2.18 | MIT OR Apache-2.0 | https://github.com/rust-native-tls/rust-native-tls |
 | new_debug_unreachable | 1.0.6 | MIT | https://github.com/mbrubeck/rust-debug-unreachable |
+| notify-rust | 4.18.2 | MIT OR Apache-2.0 | https://github.com/hoodie/notify-rust |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | https://github.com/jhpratt/num-conv |
 | objc2 | 0.6.5 | MIT | https://github.com/madsmtm/objc2 |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/madsmtm/objc2 |
@@ -326,6 +328,7 @@ The user interface uses the operating system's web view: WebView2 on Windows
 | tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | tauri-utils | 2.11.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | tauri-winres | 0.3.7 | MIT | https://github.com/tauri-apps/winres |
+| tauri-winrt-notification | 0.8.1 | MIT OR Apache-2.0 | https://github.com/tauri-apps/winrt-notification |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | https://github.com/Stebalien/tempfile |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | thiserror | 2.0.29 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror |

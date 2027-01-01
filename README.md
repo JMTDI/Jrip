@@ -74,6 +74,30 @@ support for Various Artists and featured artists. Edit one disc or many at once,
 credits and duplicate artist spellings, or drop existing audio files on the window to re-tag them. Folder and file
 names follow templates you can change.
 
+### Track lists from photos
+
+For discs the databases don't know, press **Ctrl+P** (or **Import tracks from a photo…** in the menu). Take a picture of
+the back of the case with your camera, choose picture files, or paste or drop them, then check the result before using
+it. Pick the AI under **Settings > Track lists from photos**:
+
+| Service | Setup |
+|---|---|
+| Local AI (default) | [Ollama](https://ollama.com) (`ollama pull qwen2.5vl`), LM Studio or llama.cpp's server, with a model that reads images. The default address is `http://localhost:11434/v1`; enter another computer's address if the model runs there. |
+| Google Gemini | Paste an [API key](https://aistudio.google.com/apikey). |
+| Puter | Paste the auth token from your [Puter account](https://puter.com/dashboard#account). |
+
+Leave **Model** on Automatic, or press **Check connection** to pick one. Without a graphics card a local model takes
+minutes per disc: Qwen2.5-VL 3B needed about 7 minutes on 4 CPU cores, and read all 8 titles of a test cover right.
+
+### Notifications
+
+Jrip can tell you when a disc is done, fails or has tracks to check, and when an audiobook export finishes:
+
+- **On this computer:** a desktop notification while Jrip is in the background (on by default).
+- **On your phone:** in **Settings > Notifications**, press **Generate** to make an [ntfy](https://ntfy.sh) topic,
+  subscribe to it in the ntfy app, and press **Send a test**. Anyone who knows the topic can read the messages, so
+  keep it hard to guess. Your own ntfy server and an access token work too.
+
 ### Audiobooks
 
 Choose **Rip as an audiobook** and enter the title, author, narrator and series once. Jrip asks for each next disc,
@@ -93,6 +117,7 @@ themes, and optional auto-rip when a disc is inserted.
 | Enter | Rip the disc |
 | Esc | Back, close, or cancel ripping |
 | Ctrl+E / Ctrl+R / Ctrl+M | Eject / read the disc again / choose another match |
+| Ctrl+P | Import tracks from a photo |
 | Ctrl+L / Ctrl+B / Ctrl+T | Library / Audiobooks / Re-tag files |
 | Ctrl+O / Ctrl+, | Open audio files / Settings |
 | Ctrl+1–9 | Switch drive |
@@ -118,6 +143,8 @@ web view processes. Each [release](https://github.com/JMTDI/Jrip/releases/latest
   off in Settings to rely on the double read only.
 - [Discogs](https://www.discogs.com) (optional, with your own token): extra matches. This application uses Discogs’ API
   but is not affiliated with, sponsored or endorsed by Discogs. “Discogs” is a trademark of Zink Media, LLC.
+- [ntfy](https://ntfy.sh) (optional): only if you set a topic; it receives the notification text, e.g. album and artist.
+- Google Gemini or Puter (optional): receive your photos when you import them with that service chosen.
 - AccurateRip is not used, because it requires permission.
 
 Without a network, Jrip still rips: it uses CD-Text if the disc has it, and you can type the details.
@@ -157,6 +184,14 @@ npx tauri build --config src-tauri/tauri.release.conf.json --bundles app,dmg
 # Windows (PowerShell)
 npx tauri build --config src-tauri/tauri.release.conf.json --bundles nsis
 ```
+
+**Try a change quickly:** `npm run build:quick` builds just the app, into `target/quick/`, without link-time
+optimization. After the first build, a rebuild takes about 30 seconds on 4 cores, instead of about 2.5 minutes for a
+release build. The binary is about 50% larger, so releases don't use it.
+
+**Release:** push to `main`, which builds all installers (the *Installers* workflow), then push a `v*` tag that matches
+the app version. The release publishes the installers already built for that commit; it builds them itself only if
+there are none.
 
 **Run from source** with the tools you built:
 
