@@ -1,0 +1,50 @@
+# Jrip build progress
+
+Resume from the first unchecked item. Decisions made along the way are recorded below.
+
+## Plan
+
+1. Core: disc access (libcdio + mock drive), rip engine with verification, encode, tag, metadata, library, settings.
+2. Audiobooks: projects, chapter editor logic, M4B/MP3 export, leveling.
+3. App: Tauri shell and React UI (main flow, library, re-tag, audiobooks, settings, themes, shortcuts).
+4. Release: minimal FFmpeg/libcdio build script, GitHub Actions, install scripts, docs.
+
+## Status
+
+- [x] Environment check, research (CUETools DB, Discogs, MusicBrainz terms; library APIs)
+- [x] Stage 1: core ripping and tagging (tested)
+  - [x] disc (libcdio FFI, mock drive), rip engine, CTDB verification, encode, tag, job, settings, library
+  - [x] metadata (MusicBrainz, Cover Art Archive, Discogs, CTDB client)
+  - [x] minimal FFmpeg + jripcdio build (`scripts/build-deps.sh`), tests pass against them
+- [x] Stage 2: audiobooks (tested): projects, disc checks, resume, chapters, cross-disc joining, leveling,
+      M4B/MP3 export, preview; re-tag engine. 57 core tests pass, clippy clean.
+- [ ] Stage 3: app and remaining features (tested)
+- [ ] Stage 4: releases, install scripts, docs (tested)
+
+## Layout
+
+```
+crates/jrip-core/   disc, rip, encode, tag, metadata, audiobook, library, settings (no UI code)
+src-tauri/          thin Tauri shell: commands, events, state
+src/                React + TypeScript UI
+scripts/            build-deps.sh (minimal FFmpeg + libcdio), release helpers
+```
+
+## Decisions
+
+- License: GPL-3.0-or-later, required because libcdio and libcdio-paranoia are GPL-3.0-or-later.
+- libcdio is loaded at runtime (libloading). Release builds bundle one `jripcdio` library; dev builds use the system libraries.
+- FFmpeg is a minimal static LGPL build, shipped as `jrip-ffmpeg` so it never clashes with a system `ffmpeg`.
+- Verification uses CUETools DB (read-only lookups, never submits). Its database is stated to be public domain and no
+  third-party usage restriction is published; the question about usage terms (db.cue.tools issue #32) is unanswered.
+  It can be turned off in Settings, which leaves the double read.
+- AccurateRip is not used or implemented until permission is confirmed. Verification sits behind a trait so it can be added.
+- Discogs is optional (needs the user's token), cached in memory only, attributed next to its data.
+- Tags: lofty for every format except WMA, which has a small built-in ASF tag writer.
+- Silence detection and EBU R128 loudness are implemented in Rust so FFmpeg needs no analysis filters.
+- Builds are unsigned (no signing certificates available); macOS builds are ad-hoc signed.
+
+## Environment notes (development machine)
+
+- No optical drive: everything is tested with the mock drive and BIN/CUE images; real hardware is untested.
+- A network content filter here blocks musicbrainz.org and db.cuetools.net, so live checks run only in CI.
