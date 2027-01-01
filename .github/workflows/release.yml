@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the app version
+        run: |
+          app=v$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$GITHUB_REF_NAME" != "$app" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the app version $app" >&2
+            exit 1
+          fi
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Add checksums and notes
+        run: |
+          mkdir bench
+          mv assets/bench-*.json bench/
+          echo "${GITHUB_REF_NAME#v}" > assets/VERSION
+          (cd assets && sha256sum -- * > SHA256SUMS)
+          {
+            cat <<'EOF'
+          ## Install or update
+
+          macOS and Linux:
+          ```sh
+          curl -fsSL https://raw.githubusercontent.com/JMTDI/Jrip/main/install.sh | sh
+          ```
+          Windows (PowerShell):
+          ```powershell
+          irm https://raw.githubusercontent.com/JMTDI/Jrip/main/install.ps1 | iex
+          ```
+
+          The builds are not signed with a paid certificate. If you download an installer by hand, macOS
+          needs right-click > Open the first time, and Windows SmartScreen needs "More info > Run anyway".
+
+          The `.tar.xz`, `.tar.gz` and `.tar.bz2` files without `jrip-` in their name are the sources of the
+          bundled FFmpeg, LAME, libcdio, libcdio-paranoia, Ogg, Vorbis and Opus.
+
+          ## Size, memory and startup, measured on the build runners
+
+          EOF
+            node scripts/report.mjs bench/*.json
+          } > notes.md
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: assets/*
+          body_path: notes.md
+          fail_on_unmatched_files: true
+
+  verify:
+    needs: publish
+    uses: ./.github/workflows/verify.yml

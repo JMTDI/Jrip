@@ -1,0 +1,5 @@
+# LF everywhere, so shell scripts run in MSYS2 and license checks match on Windows.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

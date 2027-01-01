@@ -67,9 +67,22 @@ pub fn save_settings(app: Shared, settings: Settings) -> Result<Settings, String
 
 /// Called once the first screen is drawn; records startup time for benchmarks.
 #[tauri::command]
-pub fn app_ready() {
-    if let Some(path) = std::env::var_os("JRIP_BENCH_FILE") {
-        let ms = crate::STARTED.get().map_or(0, |t| t.elapsed().as_millis());
-        let _ = std::fs::write(path, format!("{{\"startupMs\":{ms}}}\n"));
+pub fn app_ready(app: Shared) {
+    let Some(path) = std::env::var_os("JRIP_BENCH_FILE") else {
+        return;
+    };
+    let ms = crate::STARTED.get().map_or(0, |t| t.elapsed().as_millis());
+    let mut report = serde_json::json!({ "startupMs": ms });
+    // Release checks use this to confirm the installed package finds its bundled tools.
+    if std::env::var_os("JRIP_CHECK_TOOLS").is_some() {
+        match app.ffmpeg().and_then(|f| Ok((f.version()?, f))) {
+            Ok((version, ffmpeg)) => {
+                report["ffmpeg"] = version.into();
+                report["ffmpegPath"] = ffmpeg.path().display().to_string().into();
+            }
+            Err(e) => report["ffmpegError"] = e.to_string().into(),
+        }
+        report["driveError"] = app.provider_error.clone().into();
     }
+    let _ = std::fs::write(path, format!("{report}\n"));
 }

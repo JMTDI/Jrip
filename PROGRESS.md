@@ -21,7 +21,11 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 - [x] Stage 3: app and remaining features (tested): Tauri shell, React UI, re-tag, library, audiobooks, settings.
       57 Rust + 6 UI tests; five end-to-end scenarios pass against the real `.deb` in Docker.
       Linux baseline: deb 5.7 MiB, ~0.9 s to first screen, ~200 MiB PSS with WebKit (software rendering).
-- [ ] Stage 4: releases, install scripts, docs (tested)
+- [ ] Stage 4: releases, install scripts, docs
+  - [x] install.sh (tested against a local mirror on Ubuntu with WebKitGTK, without it, and on a bare image),
+        install.ps1 (not yet run), README, GitHub Actions workflows (linted)
+  - [ ] Push, get CI green on all five platforms, check the live-service log
+  - [ ] Tag v0.1.0, check the release assets and the "Verify install" jobs, put measured numbers in README
 
 ## Layout
 
@@ -29,7 +33,10 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 crates/jrip-core/   disc, rip, encode, tag, metadata, audiobook, library, settings (no UI code)
 src-tauri/          thin Tauri shell: commands, events, state
 src/                React + TypeScript UI
-scripts/            build-deps.sh (minimal FFmpeg + libcdio), licenses.mjs, bench.mjs (size/startup/memory)
+scripts/            build-deps.sh (minimal FFmpeg + libcdio), licenses.mjs, bench.mjs (size/startup/memory/check),
+                    report.mjs (release notes table)
+.github/workflows/  ci.yml (push), release.yml (v* tags), build.yml (shared matrix), verify.yml (one-line installs)
+install.sh, install.ps1
 ```
 
 ## Decisions
@@ -45,8 +52,13 @@ scripts/            build-deps.sh (minimal FFmpeg + libcdio), licenses.mjs, benc
 - Tags: lofty for every format except WMA, which has a small built-in ASF tag writer.
 - Silence detection and EBU R128 loudness are implemented in Rust so FFmpeg needs no analysis filters.
 - Builds are unsigned (no signing certificates available); macOS builds are ad-hoc signed.
+- Installs are per user, so no administrator rights are needed (macOS falls back to `~/Applications`).
+  On Linux without WebKitGTK 4.1, `install.sh` uses the AppImage and lists any other missing system libraries.
 
 ## Environment notes (development machine)
 
 - No optical drive: everything is tested with the mock drive and BIN/CUE images; real hardware is untested.
 - A network content filter here blocks musicbrainz.org and db.cuetools.net, so live checks run only in CI.
+- Tests run with `JRIP_FFMPEG=… JRIP_CDIO_LIB=… JRIP_REQUIRE_CDIO=1 cargo test` (paths from `build-deps.sh`).
+- App env overrides for testing: `JRIP_MOCK_DRIVE` (default|audiobook|faults|multi|empty), `JRIP_DATA_DIR`,
+  `JRIP_BENCH_FILE`, `JRIP_{MB,CAA,DISCOGS,CTDB}_BASE`, `JRIP_FFMPEG`, `JRIP_CDIO_LIB`.

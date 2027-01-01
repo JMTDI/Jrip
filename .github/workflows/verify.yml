@@ -1,0 +1,114 @@
+name: Verify install
+
+# Runs the published one-line install commands on clean machines.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  INSTALL_SH: https://raw.githubusercontent.com/JMTDI/Jrip/main/install.sh
+  INSTALL_PS1: https://raw.githubusercontent.com/JMTDI/Jrip/main/install.ps1
+
+jobs:
+  unix:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install desktop libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 xvfb xauth dbus
+      - name: Install with the one-line command
+        run: curl -fsSL "$INSTALL_SH" | sh
+      - name: Running it again finds it up to date
+        run: |
+          curl -fsSL "$INSTALL_SH" | sh | tee again.log
+          grep -q 'up to date' again.log
+      - name: The installed app starts and finds its bundled tools
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a dbus-run-session -- node scripts/bench.mjs "$HOME/.local/bin/jrip" --check
+          else
+            node scripts/bench.mjs /Applications/Jrip.app/Contents/MacOS/jrip --check
+          fi
+      - name: Uninstall
+        run: |
+          curl -fsSL "$INSTALL_SH" | sh -s -- --uninstall
+          test ! -e "$HOME/.local/bin/jrip"
+          test ! -e /Applications/Jrip.app
+
+  linux-without-webkit:
+    runs-on: ubuntu-24.04
+    container:
+      image: ubuntu:24.04
+      options: --shm-size=1g
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install what a desktop system has
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates \
+            xvfb xauth dbus-daemon fonts-dejavu-core libfribidi0 libfontconfig1 libharfbuzz0b \
+            libwayland-client0 libegl1 libgl1 libgl1-mesa-dri
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install with the one-line command (AppImage)
+        run: curl -fsSL "$INSTALL_SH" | sh | tee install.log && grep -q AppImage install.log
+      - name: The installed app starts and finds its bundled tools
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+        run: xvfb-run -a dbus-run-session -- node scripts/bench.mjs "$HOME/.local/bin/jrip" --check
+      - name: Uninstall
+        run: |
+          curl -fsSL "$INSTALL_SH" | sh -s -- --uninstall
+          test ! -e "$HOME/.local/bin/jrip"
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install with the one-line command
+        shell: powershell
+        run: irm $env:INSTALL_PS1 | iex
+      - name: Running it again finds it up to date
+        shell: powershell
+        run: |
+          $out = & { irm $env:INSTALL_PS1 | iex } *>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'up to date') { throw 'expected an up-to-date message' }
+      - name: The installed app starts and finds its bundled tools
+        shell: pwsh
+        run: node scripts/bench.mjs "$env:LOCALAPPDATA\Jrip\jrip.exe" --check
+      - name: Uninstall
+        shell: powershell
+        run: |
+          $env:JRIP_UNINSTALL = 1
+          irm $env:INSTALL_PS1 | iex
+          if (Test-Path "$env:LOCALAPPDATA\Jrip\jrip.exe") { throw 'Jrip is still installed' }

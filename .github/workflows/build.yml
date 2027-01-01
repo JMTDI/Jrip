@@ -1,0 +1,188 @@
+name: Build
+
+# Builds, tests and measures the installers for every platform.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            cdio: libjripcdio.so
+            bundles: deb,rpm,appimage
+          - name: linux-aarch64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            cdio: libjripcdio.so
+            bundles: deb,rpm,appimage
+          - name: macos-aarch64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            cdio: libjripcdio.dylib
+            bundles: app,dmg
+          - name: macos-x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            cdio: libjripcdio.dylib
+            bundles: app,dmg
+          - name: windows-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            cdio: jripcdio.dll
+            exe: .exe
+            bundles: nsis
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev build-essential curl file \
+            nasm pkg-config patchelf xdg-utils libfuse2 xvfb xauth dbus
+
+      - name: Install macOS packages
+        if: runner.os == 'macOS'
+        run: brew install nasm pkgconf
+
+      - name: Set up MSYS2
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-nasm
+            make diffutils tar xz bzip2 curl
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
+      - name: Cache bundled libraries
+        uses: actions/cache@v6
+        with:
+          path: |
+            .deps/src
+            .deps/prefix-*
+          key: deps-${{ matrix.name }}-${{ hashFiles('scripts/build-deps.sh') }}
+
+      - name: Build FFmpeg and libcdio
+        if: runner.os != 'Windows'
+        run: scripts/build-deps.sh
+        env:
+          JRIP_BUILD_CACHE: ${{ github.workspace }}/.deps
+
+      - name: Build FFmpeg and libcdio (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: JRIP_BUILD_CACHE="$(cygpath -u "$GITHUB_WORKSPACE")/.deps" scripts/build-deps.sh
+
+      - run: npm ci
+
+      - name: Test
+        shell: bash
+        run: |
+          npm test
+          npm run build
+          cargo test -p jrip-core
+        env:
+          JRIP_FFMPEG: ${{ github.workspace }}/src-tauri/binaries/jrip-ffmpeg-${{ matrix.target }}${{ matrix.exe }}
+          JRIP_CDIO_LIB: ${{ github.workspace }}/src-tauri/libs/${{ matrix.cdio }}
+          JRIP_REQUIRE_CDIO: 1
+
+      - name: Build installers
+        run: npx tauri build --config src-tauri/tauri.release.conf.json --bundles ${{ matrix.bundles }}
+
+      - name: Collect installers
+        shell: bash
+        env:
+          COPYFILE_DISABLE: 1
+        run: |
+          mkdir dist-release
+          out=dist-release/jrip-${{ matrix.name }}
+          bundle=target/release/bundle
+          case "$RUNNER_OS" in
+            Linux)
+              cp $bundle/deb/*.deb "$out.deb"
+              cp $bundle/rpm/*.rpm "$out.rpm"
+              cp $bundle/appimage/*.AppImage "$out.AppImage"
+              # install.sh's small download: the .deb's files without the packaging.
+              dpkg-deb -x "$out.deb" deb-root
+              tar -C deb-root/usr -czf "$out.tar.gz" .
+              ;;
+            macOS)
+              cp $bundle/dmg/*.dmg "$out.dmg"
+              tar -C $bundle/macos -czf "$out.app.tar.gz" Jrip.app
+              ;;
+            Windows)
+              cp $bundle/nsis/*-setup.exe "$out-setup.exe"
+              ;;
+          esac
+
+      - name: Install, check and measure (Linux)
+        if: runner.os == 'Linux'
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+        run: |
+          out=dist-release/jrip-${{ matrix.name }}
+          sudo apt-get install -y "./$out.deb"
+          display() { xvfb-run -a dbus-run-session -- "$@"; }
+          display node scripts/bench.mjs /usr/bin/jrip --check
+          display env APPIMAGE_EXTRACT_AND_RUN=1 node scripts/bench.mjs "$out.AppImage" --check
+          display node scripts/bench.mjs /usr/bin/jrip --json dist-release/bench-${{ matrix.name }}.json \
+            --installed /usr/bin/jrip --installed /usr/bin/jrip-ffmpeg --installed /usr/lib/Jrip \
+            --download "$out.tar.gz" --download "$out.deb" --download "$out.rpm" --download "$out.AppImage"
+
+      - name: Install, check and measure (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          out=dist-release/jrip-${{ matrix.name }}
+          tar -xzf "$out.app.tar.gz" -C /Applications
+          app=/Applications/Jrip.app/Contents/MacOS/jrip
+          node scripts/bench.mjs $app --check
+          node scripts/bench.mjs $app --json dist-release/bench-${{ matrix.name }}.json \
+            --installed /Applications/Jrip.app --download "$out.app.tar.gz" --download "$out.dmg"
+
+      - name: Install, check and measure (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = 'dist-release\jrip-${{ matrix.name }}-setup.exe'
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          $app = "$env:LOCALAPPDATA\Jrip\jrip.exe"
+          node scripts/bench.mjs $app --check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/bench.mjs $app --json dist-release/bench-${{ matrix.name }}.json `
+            --installed "$env:LOCALAPPDATA\Jrip" --download $setup
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist-release/
+          if-no-files-found: error
+
+      - name: Keep the sources of bundled libraries for the release
+        if: matrix.name == 'linux-x86_64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sources
+          path: .deps/src/*.tar.*
+          include-hidden-files: true
+          if-no-files-found: error

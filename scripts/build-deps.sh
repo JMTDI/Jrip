@@ -149,6 +149,7 @@ cp "$PREFIX/ffmpeg$EXE" "$ffmpeg_bin"
 echo "==> Linking jripcdio"
 # Libraries libcdio itself needs (iconv, frameworks), from its libtool file.
 deps=()
+# shellcheck disable=SC2013 # the value is a space-separated list of flags
 for flag in $(sed -n "s/^dependency_libs='\(.*\)'$/\1/p" "$PREFIX/lib/libcdio.la"); do
   case "$flag" in
     *.la)
