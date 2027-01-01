@@ -100,8 +100,8 @@ library() { # tarball configure-options...
     # libvorbis passes a linker flag that current Apple toolchains reject.
     if [ "$OS" = macos ]; then sed -i.orig 's/-force_cpusubtype_ALL//g' configure; fi
     run configure.log ./configure --prefix="$PREFIX" --disable-shared --enable-static --with-pic "$@"
-    run make.log make -j"$JOBS"
-    run install.log make install
+    run make.log make -C "${SUBDIR:-.}" -j"$JOBS"
+    run install.log make -C "${SUBDIR:-.}" install
   )
   touch "$PREFIX/.built-$tarball"
 }
@@ -115,7 +115,8 @@ library lame-3.101.tar.gz --disable-frontend --disable-decoder \
 library libcdio-2.4.0.tar.bz2 --disable-cxx --disable-example-progs --without-cd-drive \
   --without-cd-info --without-cdda-player --without-cd-read --without-iso-info --without-iso-read \
   --without-versioned-libs
-library libcdio-paranoia-10.2+2.0.2.tar.bz2 --disable-cxx --disable-example-progs
+# Only the libraries: the cd-paranoia program is not needed, and GCC 15+ rejects its getopt.c.
+SUBDIR=lib library libcdio-paranoia-10.2+2.0.2.tar.bz2 --disable-cxx --disable-example-progs
 
 ffmpeg_bin="$OUT/binaries/jrip-ffmpeg-$TARGET$EXE"
 if [ ! -f "$PREFIX/.built-ffmpeg-9.1" ]; then

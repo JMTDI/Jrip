@@ -24,9 +24,8 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 - [ ] Stage 4: releases, install scripts, docs
   - [x] install.sh (tested against a local mirror on Ubuntu with WebKitGTK, without it, and on a bare image),
         install.ps1 (not yet run), README, GitHub Actions workflows (linted)
-  - [ ] Get CI green on all five platforms. Fixes for the first run are pushed (ac65303, run 53082864402).
-        Passed when last seen: lint, linux-x86_64, live services (MusicBrainz, Cover Art Archive, CTDB),
-        and the macOS ARM64 and Linux ARM64 tests. Still running then: the rest, including Windows.
+  - [ ] Get CI green on all five platforms. Run 53082864402 (ac65303): lint, live services and four platforms
+        green; Windows failed building libcdio-paranoia's CLI with GCC 16. Now only its libraries are built.
   - [ ] Tag v0.1.0, check the release assets and the "Verify install" jobs, put measured numbers in README
 
 ## Layout
