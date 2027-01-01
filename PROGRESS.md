@@ -27,9 +27,10 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
   - [x] CI green on all five platforms (run 53151210906): tests, installers, install check and measurements.
   - [x] v0.1.0 and v0.1.1 released; all "Verify install" jobs passed (including the 0.1.0 to 0.1.1 update),
         measured numbers in README
-- [x] v0.2.0 (tested): desktop and ntfy notifications; track lists from photos (local AI, Gemini, Puter); faster
-      builds (`npm run build:quick`, releases publish the installers built on push). Photo import checked with a real
-      local model (Qwen2.5-VL 3B, llama.cpp): 8/8 titles, about 7 minutes on 4 CPU cores.
+- [x] v0.2.0 released (tested): desktop and ntfy notifications; track lists from photos (local AI, Gemini, Puter);
+      faster builds (`npm run build:quick`, releases publish the installers built on push). Published 45 s after the
+      tag, and all "Verify install" jobs passed (including the 0.1.1 to 0.2.0 update). Photo import checked with a
+      real local model (Qwen2.5-VL 3B, llama.cpp): 8/8 titles, about 7 minutes on 4 CPU cores.
 
 ## Layout
 
