@@ -24,8 +24,7 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 - [ ] Stage 4: releases, install scripts, docs
   - [x] install.sh (tested against a local mirror on Ubuntu with WebKitGTK, without it, and on a bare image),
         install.ps1 (not yet run), README, GitHub Actions workflows (linted)
-  - [ ] Get CI green on all five platforms. Run 53082864402 (ac65303): lint, live services and four platforms
-        green; Windows failed building libcdio-paranoia's CLI with GCC 16. Now only its libraries are built.
+  - [x] CI green on all five platforms (run 53151210906): tests, installers, install check and measurements.
   - [ ] Tag v0.1.0, check the release assets and the "Verify install" jobs, put measured numbers in README
 
 ## Layout
@@ -44,6 +43,8 @@ install.sh, install.ps1
 
 - License: GPL-3.0-or-later, required because libcdio and libcdio-paranoia are GPL-3.0-or-later.
 - libcdio is loaded at runtime (libloading). Release builds bundle one `jripcdio` library; dev builds use the system libraries.
+- libcdio needs iconv to decode CD-TEXT. Linux and macOS have it built in; Windows builds libiconv (LGPL) from source
+  into `jripcdio`, so releases ship its source. libcdio's no-iconv Windows fallback mangles non-ASCII text.
 - `cdda_read` returns at most 8–25 sectors per call (drive and system dependent), so the reader loops until a
   request is complete. The BIN/CUE test covers this; found by the first macOS CI run.
 - FFmpeg is a minimal static LGPL build, shipped as `jrip-ffmpeg` so it never clashes with a system `ffmpeg`.
