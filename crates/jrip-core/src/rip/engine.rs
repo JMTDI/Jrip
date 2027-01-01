@@ -18,8 +18,9 @@ use super::verify::{
 use crate::disc::{BYTES_PER_SAMPLE, DiscReader, SAMPLES_PER_SECTOR, SECTOR_BYTES, SecureStats};
 use crate::error::{Error, Result};
 
-/// Sectors per fast read request.
-const CHUNK: u32 = 26;
+/// Sectors per fast read request: a whole number of libcdio's 8-sector reads
+/// on macOS and Windows, and within its 25-sector limit on Linux.
+const CHUNK: u32 = 24;
 /// Sectors read elsewhere to push a track out of the drive cache before reading it again.
 const CACHE_FLUSH: u32 = 3000;
 /// Abort once this many sectors in a row cannot be read at all.
@@ -226,7 +227,12 @@ impl Span<'_> {
                         forward(lsn, block, false)?;
                     } else {
                         // Find the bad sectors so only they are lost.
-                        for (i, sector) in block.chunks_exact_mut(SECTOR_BYTES).enumerate() {
+                        for (i, sector) in block
+                            .as_chunks_mut::<SECTOR_BYTES>()
+                            .0
+                            .iter_mut()
+                            .enumerate()
+                        {
                             self.check_cancel()?;
                             let at = lsn + i as u32;
                             let ok = self.reader.read(at, sector).is_ok();

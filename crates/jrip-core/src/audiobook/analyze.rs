@@ -8,7 +8,7 @@ use std::ops::Range;
 use crate::disc::{BYTES_PER_SAMPLE, SAMPLE_RATE};
 
 fn frames(pcm: &[u8]) -> impl Iterator<Item = [f64; 2]> + '_ {
-    pcm.chunks_exact(BYTES_PER_SAMPLE).map(|f| {
+    pcm.as_chunks::<BYTES_PER_SAMPLE>().0.iter().map(|f| {
         [
             f64::from(i16::from_le_bytes([f[0], f[1]])) / 32768.0,
             f64::from(i16::from_le_bytes([f[2], f[3]])) / 32768.0,
@@ -213,14 +213,14 @@ pub fn apply_gain(pcm: &mut [u8], gain: f64) {
     if (gain - 1.0).abs() < 1e-6 {
         return;
     }
-    for sample in pcm.chunks_exact_mut(2) {
-        let mut x = f64::from(i16::from_le_bytes([sample[0], sample[1]])) / 32768.0 * gain;
+    for sample in pcm.as_chunks_mut::<2>().0 {
+        let mut x = f64::from(i16::from_le_bytes(*sample)) / 32768.0 * gain;
         if x.abs() > KNEE {
             let room = CEILING - KNEE;
             x = x.signum() * (KNEE + room * ((x.abs() - KNEE) / room).tanh());
         }
         let y = (x * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
-        sample.copy_from_slice(&y.to_le_bytes());
+        *sample = y.to_le_bytes();
     }
 }
 
@@ -289,8 +289,10 @@ mod tests {
         let mut loud = sine(440.0, -1.0, 0.1);
         apply_gain(&mut loud, 4.0);
         let peak = loud
-            .chunks_exact(2)
-            .map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs())
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|s| i16::from_le_bytes(*s).unsigned_abs())
             .max()
             .unwrap();
         assert!(peak > 29_000 && peak <= 32_767);

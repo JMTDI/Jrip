@@ -120,7 +120,7 @@ impl MockDisc {
         let track = self.track_at(lsn);
         let freq = 220.0 + f64::from(track) * 37.0 + (self.seed % 97) as f64;
         let first = u64::from(lsn) * SAMPLES_PER_SECTOR;
-        for (i, frame) in out.chunks_exact_mut(4).enumerate() {
+        for (i, frame) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let n = first + i as u64;
             let (mut left, mut right) = (0i16, 0i16);
             if !self.silence.iter().any(|r| r.contains(&n)) {
@@ -139,7 +139,7 @@ impl MockDisc {
     /// Correct audio for a sector range.
     pub fn pcm(&self, sectors: Range<u32>) -> Vec<u8> {
         let mut out = vec![0; (sectors.end - sectors.start) as usize * SECTOR_BYTES];
-        for (lsn, chunk) in sectors.zip(out.chunks_exact_mut(SECTOR_BYTES)) {
+        for (lsn, chunk) in sectors.zip(out.as_chunks_mut::<SECTOR_BYTES>().0) {
             self.sector(lsn, chunk);
         }
         out
@@ -193,7 +193,7 @@ impl DiscReader for MockReader {
         let sectors = (buf.len() / SECTOR_BYTES) as u32;
         self.check_range(lsn, sectors)?;
         self.throttle(sectors, 1);
-        for (i, chunk) in buf.chunks_exact_mut(SECTOR_BYTES).enumerate() {
+        for (i, chunk) in buf.as_chunks_mut::<SECTOR_BYTES>().0.iter_mut().enumerate() {
             let at = lsn + i as u32;
             self.disc.sector(at, chunk);
             match self.disc.fault_at(at) {

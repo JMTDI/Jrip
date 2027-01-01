@@ -109,7 +109,9 @@ library() { # tarball configure-options...
 library libogg-1.3.6.tar.xz
 library libvorbis-1.3.7.tar.xz --with-ogg="$PREFIX" --disable-oggtest --disable-docs --disable-examples
 library opus-1.6.1.tar.gz --disable-doc --disable-extra-programs
-library lame-3.101.tar.gz --disable-frontend --disable-decoder
+# LAME's ID3 code (unused here) has a type mismatch that GCC 14+ rejects.
+library lame-3.101.tar.gz --disable-frontend --disable-decoder \
+  CPPFLAGS=-Wno-error=incompatible-pointer-types
 library libcdio-2.4.0.tar.bz2 --disable-cxx --disable-example-progs --without-cd-drive \
   --without-cd-info --without-cdda-player --without-cd-read --without-iso-info --without-iso-read \
   --without-versioned-libs

@@ -82,9 +82,10 @@ fn reads_a_disc_image() {
     assert_eq!(info.toc.track_range(2), Some(300..500));
 
     let mut reader = provider.open(source).unwrap();
-    let mut buf = vec![0; 10 * SECTOR_BYTES];
-    reader.read(295, &mut buf).unwrap();
-    assert!(buf == sectors(295, 305), "fast read differs");
+    // More than libcdio returns in one call, across the track boundary.
+    let mut buf = vec![0; 40 * SECTOR_BYTES];
+    reader.read(280, &mut buf).unwrap();
+    assert!(buf == sectors(280, 320), "fast read differs");
 
     let mut secure = Vec::new();
     let mut sink: Box<SectorSink<'_>> = Box::new(|s: &[u8]| {

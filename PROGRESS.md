@@ -43,6 +43,8 @@ install.sh, install.ps1
 
 - License: GPL-3.0-or-later, required because libcdio and libcdio-paranoia are GPL-3.0-or-later.
 - libcdio is loaded at runtime (libloading). Release builds bundle one `jripcdio` library; dev builds use the system libraries.
+- `cdda_read` returns at most 8–25 sectors per call (drive and system dependent), so the reader loops until a
+  request is complete. The BIN/CUE test covers this; found by the first macOS CI run.
 - FFmpeg is a minimal static LGPL build, shipped as `jrip-ffmpeg` so it never clashes with a system `ffmpeg`.
 - Verification uses CUETools DB (read-only lookups, never submits). Its database is stated to be public domain and no
   third-party usage restriction is published; the question about usage terms (db.cue.tools issue #32) is unanswered.

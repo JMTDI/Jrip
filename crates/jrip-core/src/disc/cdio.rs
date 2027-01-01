@@ -394,17 +394,25 @@ impl DiscReader for CdioReader {
 
     fn read(&mut self, lsn: u32, buf: &mut [u8]) -> Result<()> {
         let sectors = buf.len() / SECTOR_BYTES;
-        // SAFETY: `buf` holds `sectors` whole sectors.
-        let read = unsafe {
-            (self.handle.api.cdda_read)(
-                self.drive,
-                buf.as_mut_ptr().cast(),
-                lsn as i32,
-                sectors as c_long,
-            )
-        };
-        if read != sectors as c_long {
-            return Err(Error::Unreadable(format!("read error at sector {lsn}")));
+        let mut done = 0;
+        // libcdio reads only a few sectors per call (8 to 25, depending on the
+        // system) and returns how many it got.
+        while done < sectors {
+            let at = lsn as usize + done;
+            let rest = &mut buf[done * SECTOR_BYTES..];
+            // SAFETY: `rest` holds `sectors - done` whole sectors.
+            let read = unsafe {
+                (self.handle.api.cdda_read)(
+                    self.drive,
+                    rest.as_mut_ptr().cast(),
+                    at as i32,
+                    (sectors - done) as c_long,
+                )
+            };
+            if read <= 0 {
+                return Err(Error::Unreadable(format!("read error at sector {at}")));
+            }
+            done += read as usize;
         }
         Ok(())
     }
@@ -443,8 +451,8 @@ impl DiscReader for CdioReader {
             } else {
                 // SAFETY: paranoia returns 1176 samples (2352 bytes).
                 let samples = unsafe { std::slice::from_raw_parts(data, SECTOR_BYTES / 2) };
-                for (out, sample) in sector.chunks_exact_mut(2).zip(samples) {
-                    out.copy_from_slice(&sample.to_le_bytes());
+                for (out, sample) in sector.as_chunks_mut::<2>().0.iter_mut().zip(samples) {
+                    *out = sample.to_le_bytes();
                 }
             }
             sink(&sector)?;
