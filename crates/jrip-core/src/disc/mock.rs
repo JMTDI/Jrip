@@ -334,7 +334,9 @@ impl MockDriveProvider {
         // Discs 1 and 3 start with a pause, so only the chapter running from
         // disc 1 onto disc 2 gets joined.
         let book = |n: u32| {
-            let mut disc = MockDisc::new(&[40, 45, 38, 42].map(seconds), 100 + u64::from(n))
+            // Real discs never share a table of contents, so the lengths differ.
+            let lengths = [40, 45, 38, 41 + n].map(seconds);
+            let mut disc = MockDisc::new(&lengths, 100 + u64::from(n))
                 .with_silence(2, 20.0, 2.5)
                 .with_silence(3, 0.0, 2.5)
                 .with_cdtext(

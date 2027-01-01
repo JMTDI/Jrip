@@ -45,6 +45,26 @@ pub struct JobResult {
     pub directory: PathBuf,
     pub seconds: f64,
     pub warnings: Vec<String>,
+    pub ejected: bool,
+}
+
+/// Ejects after a rip; a failure is only a warning.
+pub(crate) fn eject_after(
+    provider: &dyn DriveProvider,
+    drive: &str,
+    settings: &Settings,
+    warnings: &mut Vec<String>,
+) -> bool {
+    if !settings.eject_after {
+        return false;
+    }
+    match provider.eject(drive) {
+        Ok(()) => true,
+        Err(e) => {
+            warnings.push(format!("Could not eject: {e}"));
+            false
+        }
+    }
 }
 
 /// Relative paths for the tracks, numbered "(2)" if the album folder is taken.
@@ -334,11 +354,7 @@ pub fn rip_disc(
             warnings.push(format!("{}: {e}", path.display()));
         }
     }
-    if settings.eject_after
-        && let Err(e) = provider.eject(drive)
-    {
-        warnings.push(format!("Could not eject: {e}"));
-    }
+    let ejected = eject_after(provider, drive, settings, &mut warnings);
     Ok(JobResult {
         disc_id,
         report,
@@ -346,5 +362,6 @@ pub fn rip_disc(
         directory,
         seconds: started.elapsed().as_secs_f64(),
         warnings,
+        ejected,
     })
 }

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/jrip-core"]
+members = ["crates/jrip-core", "src-tauri"]
 resolver = "3"
 
 [workspace.package]

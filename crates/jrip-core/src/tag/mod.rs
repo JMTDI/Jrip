@@ -8,7 +8,7 @@ use std::path::Path;
 
 use lofty::ape::ApeTag;
 use lofty::config::{ParseOptions, WriteOptions};
-use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst};
+use lofty::mp4::{Atom, AtomData, AtomIdent, DataType, Ilst};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::*;
 use lofty::tag::items::Timestamp;
@@ -220,9 +220,13 @@ fn write_lofty(
         let mut ilst: Ilst = tag.clone().into();
         ilst.remove(&AtomIdent::Fourcc(*b"stik")).for_each(drop);
         if tags.audiobook {
+            // Readers expect one byte; `SignedInteger` would write four.
             ilst.insert(Atom::new(
                 AtomIdent::Fourcc(*b"stik"),
-                AtomData::SignedInteger(2),
+                AtomData::Unknown {
+                    code: DataType::BeSignedInteger,
+                    data: vec![2],
+                },
             ));
         }
         return ilst.save_to_path(path, write_options()).map_err(w);

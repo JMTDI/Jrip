@@ -5,6 +5,7 @@
 /src-tauri/gen/
 /src-tauri/vendor/
 /src-tauri/binaries/
+/src-tauri/libs/
 /.deps/
 *.part
 .DS_Store

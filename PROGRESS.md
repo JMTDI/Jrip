@@ -18,7 +18,9 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
   - [x] minimal FFmpeg + jripcdio build (`scripts/build-deps.sh`), tests pass against them
 - [x] Stage 2: audiobooks (tested): projects, disc checks, resume, chapters, cross-disc joining, leveling,
       M4B/MP3 export, preview; re-tag engine. 57 core tests pass, clippy clean.
-- [ ] Stage 3: app and remaining features (tested)
+- [x] Stage 3: app and remaining features (tested): Tauri shell, React UI, re-tag, library, audiobooks, settings.
+      57 Rust + 6 UI tests; five end-to-end scenarios pass against the real `.deb` in Docker.
+      Linux baseline: deb 5.7 MiB, ~0.9 s to first screen, ~200 MiB PSS with WebKit (software rendering).
 - [ ] Stage 4: releases, install scripts, docs (tested)
 
 ## Layout
@@ -27,7 +29,7 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 crates/jrip-core/   disc, rip, encode, tag, metadata, audiobook, library, settings (no UI code)
 src-tauri/          thin Tauri shell: commands, events, state
 src/                React + TypeScript UI
-scripts/            build-deps.sh (minimal FFmpeg + libcdio), release helpers
+scripts/            build-deps.sh (minimal FFmpeg + libcdio), licenses.mjs, bench.mjs (size/startup/memory)
 ```
 
 ## Decisions

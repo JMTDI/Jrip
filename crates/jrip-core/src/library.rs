@@ -561,6 +561,7 @@ mod tests {
             directory: dir.to_path_buf(),
             seconds: 1.0,
             warnings: Vec::new(),
+            ejected: true,
         }
     }
 

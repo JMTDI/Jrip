@@ -422,6 +422,7 @@ pub struct DiscResult {
     /// Tracks labelled "Check this".
     pub problems: Vec<u8>,
     pub next_disc: Option<u32>,
+    pub ejected: bool,
 }
 
 /// Rips the missing tracks of disc `number`, saving progress after each one.
@@ -550,16 +551,13 @@ pub fn rip_disc(
         }
         books.save(project)?;
     }
-    if ctx.settings.eject_after
-        && let Err(e) = provider.eject(drive)
-    {
-        warnings.push(format!("Could not eject: {e}"));
-    }
+    let ejected = crate::job::eject_after(provider, drive, ctx.settings, &mut warnings);
     Ok(DiscResult {
         disc_number: number,
         warnings,
         problems,
         next_disc: project.next_disc(),
+        ejected,
     })
 }
 

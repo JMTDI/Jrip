@@ -311,6 +311,11 @@ fn three_disc_book() {
     let text = describe(&book.ffmpeg, m4b);
     assert_eq!(text.matches("Chapter #0:").count(), 5, "{text}");
     assert!(text.contains("start 20.000000, end 60.0"), "{text}");
+    assert!(
+        text.lines()
+            .any(|l| l.trim_start().starts_with("media_type") && l.ends_with(": 2")),
+        "marked as an audiobook: {text}"
+    );
     let (loudness, seconds) = loudness_and_seconds(&book.ffmpeg, m4b);
     assert!((loudness + 23.0).abs() < 1.0, "{loudness}");
     assert!((seconds - 120.0).abs() < 0.3, "{seconds}");

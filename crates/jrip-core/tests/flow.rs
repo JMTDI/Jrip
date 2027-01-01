@@ -107,6 +107,7 @@ fn every_format_encodes_tags_and_keeps_the_cover() {
             result.warnings
         );
         assert_eq!(drives.status("d"), DriveStatus::NoDisc, "disc was ejected");
+        assert!(result.ejected, "{format:?}: eject is reported");
 
         let paths: Vec<_> = result.files.values().cloned().collect();
         let folder = dir.path().join("Tester/1999 - Test Album - Live");

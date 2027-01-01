@@ -13,3 +13,5 @@ pub mod rip;
 pub mod settings;
 pub mod store;
 pub mod tag;
+
+pub use error::{Error, Result};
