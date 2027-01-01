@@ -17,6 +17,12 @@ use jrip_core::tag::{self, Cover};
 const SECTORS: [u32; 3] = [225, 150, 300];
 
 fn ffmpeg() -> Option<Ffmpeg> {
+    // `locate` falls back to a system FFmpeg, which would hide a broken JRIP_FFMPEG.
+    if let Some(path) = std::env::var_os("JRIP_FFMPEG") {
+        let ffmpeg = Ffmpeg::new(path);
+        ffmpeg.version().expect("JRIP_FFMPEG does not run");
+        return Some(ffmpeg);
+    }
     match Ffmpeg::locate(None, &[]) {
         Ok(f) => Some(f),
         Err(e) => {

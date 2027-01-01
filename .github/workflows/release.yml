@@ -58,7 +58,7 @@ jobs:
           needs right-click > Open the first time, and Windows SmartScreen needs "More info > Run anyway".
 
           The `.tar.xz`, `.tar.gz` and `.tar.bz2` files without `jrip-` in their name are the sources of the
-          bundled FFmpeg, LAME, libcdio, libcdio-paranoia, Ogg, Vorbis and Opus.
+          bundled FFmpeg, LAME, libcdio, libcdio-paranoia, libiconv (Windows), Ogg, Vorbis and Opus.
 
           ## Size, memory and startup, measured on the build runners
 

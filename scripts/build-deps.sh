@@ -71,6 +71,9 @@ fetch libvorbis-1.3.7.tar.xz b33cc4934322bcbf6efcbacf49e3ca01aadbea4114ec9589d1b
   https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.xz
 fetch opus-1.6.1.tar.gz 6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1 \
   https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
+# Only Windows builds it, but every platform fetches it: releases ship the sources from Linux.
+fetch libiconv-1.19.1.tar.gz 9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab \
+  https://ftpmirror.gnu.org/libiconv/libiconv-1.19.1.tar.gz
 
 unpack() { # tarball; prints the source directory
   local dir="$BUILD/${1%.tar.*}"
@@ -112,9 +115,15 @@ library opus-1.6.1.tar.gz --disable-doc --disable-extra-programs
 # LAME's ID3 code (unused here) has a type mismatch that GCC 14+ rejects.
 library lame-3.101.tar.gz --disable-frontend --disable-decoder \
   CPPFLAGS=-Wno-error=incompatible-pointer-types
+# libcdio needs iconv to decode CD-TEXT. Linux and macOS have it built in.
+cdio_options=()
+if [ "$OS" = windows ]; then
+  library libiconv-1.19.1.tar.gz
+  cdio_options+=(--with-libiconv-prefix="$PREFIX")
+fi
 library libcdio-2.4.0.tar.bz2 --disable-cxx --disable-example-progs --without-cd-drive \
   --without-cd-info --without-cdda-player --without-cd-read --without-iso-info --without-iso-read \
-  --without-versioned-libs
+  --without-versioned-libs ${cdio_options[@]+"${cdio_options[@]}"}
 # Only the libraries: the cd-paranoia program is not needed, and GCC 15+ rejects its getopt.c.
 SUBDIR=lib library libcdio-paranoia-10.2+2.0.2.tar.bz2 --disable-cxx --disable-example-progs
 
@@ -182,7 +191,7 @@ case "$OS" in
   windows)
     lib="$OUT/libs/jripcdio.dll"
     ${CC:-gcc} -shared -static -o "$lib" -Wl,--export-all-symbols -Wl,--whole-archive "${archives[@]}" \
-      -Wl,--no-whole-archive ${deps[@]+"${deps[@]}"} -lwinmm
+      -Wl,--no-whole-archive -L"$PREFIX/lib" ${deps[@]+"${deps[@]}"} -lwinmm
     strip --strip-unneeded "$lib" "$ffmpeg_bin"
     ;;
 esac

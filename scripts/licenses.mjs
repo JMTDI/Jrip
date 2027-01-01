@@ -17,6 +17,8 @@ const native = [
   ["libogg", "1.3.6", "BSD-3-Clause", "https://xiph.org/ogg/", "Ogg container inside jrip-ffmpeg"],
   ["libcdio", "2.4.0", "GPL-3.0-or-later", "https://www.gnu.org/software/libcdio/", "CD drive access (jripcdio library)"],
   ["libcdio-paranoia", "10.2+2.0.2", "GPL-3.0-or-later", "https://github.com/libcdio/libcdio-paranoia", "Error-correcting reads (jripcdio library)"],
+  ["libiconv", "1.19.1", "LGPL-2.1-or-later", "https://www.gnu.org/software/libiconv/", "CD-TEXT decoding (Windows jripcdio library only)"],
+  ["MinGW-w64 runtime", "from MSYS2", "ZPL-2.1, public domain and BSD-style", "https://www.mingw-w64.org", "C runtime code in the Windows jripcdio and jrip-ffmpeg"],
 ];
 
 function cargoCrates() {
@@ -78,7 +80,8 @@ compatible with that.
 | --- | --- | --- | --- | --- |
 ${native.map((row) => `| ${row.join(" | ")} |`).join("\n")}
 
-Each release attaches the exact source archives of these components.
+Each release attaches the exact source archives of these components, except the
+MinGW-w64 runtime, whose licenses don't require it.
 
 ## System components (not shipped)
 
