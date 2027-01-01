@@ -42,6 +42,9 @@ install.sh, install.ps1
 ## Decisions
 
 - License: GPL-3.0-or-later, required because libcdio and libcdio-paranoia are GPL-3.0-or-later.
+- `scripts/licenses.mjs` generates the component list and `THIRD_PARTY_NOTICES.txt` (copyright notices and license
+  texts) for the five shipped targets; the app shows both under About, loading the notices only on demand. Verbatim
+  texts for native components are in `licenses/`. v0.1.0 shipped without the texts.
 - libcdio is loaded at runtime (libloading). Release builds bundle one `jripcdio` library; dev builds use the system libraries.
 - libcdio needs iconv to decode CD-TEXT. Linux and macOS have it built in; Windows builds libiconv (LGPL) from source
   into `jripcdio`, so releases ship its source. libcdio's no-iconv Windows fallback mangles non-ASCII text.

@@ -31,6 +31,7 @@ const LINKS: [string, string][] = [
 
 export function About({ info, run }: { info: AppInfo | null; run: Run }) {
   const [licenses, setLicenses] = useState<string | null>(null);
+  const [notices, setNotices] = useState<string | null>(null);
   const mac = info?.platform.startsWith("macos");
 
   useEffect(() => {
@@ -88,6 +89,18 @@ export function About({ info, run }: { info: AppInfo | null; run: Run }) {
 
       <h2>Third-party licenses</h2>
       <pre className="licenses card">{licenses ?? "Loading…"}</pre>
+      {notices === null ? (
+        <button
+          className="link"
+          onClick={() =>
+            void run(import("../../THIRD_PARTY_NOTICES.txt?raw").then((file) => setNotices(file.default)))
+          }
+        >
+          Show copyright notices and license texts
+        </button>
+      ) : (
+        <pre className="licenses card">{notices}</pre>
+      )}
     </div>
   );
 }

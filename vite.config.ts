@@ -5,5 +5,6 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
-  build: { target: ["es2022", "safari15"], reportCompressedSize: false },
+  // The license notices are one large, lazily loaded text chunk.
+  build: { target: ["es2022", "safari15"], reportCompressedSize: false, chunkSizeWarningLimit: 800 },
 });
