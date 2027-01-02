@@ -481,8 +481,11 @@ fn mp3_paths(
     project: &BookProject,
 ) -> Result<Vec<PathBuf>> {
     let mut relative = Vec::new();
+    // Long books have 100+ files, which must still sort by name.
+    let width = project.chapters.len().to_string().len();
     for (i, chapter) in project.chapters.iter().enumerate() {
         let mut v = values(project);
+        v.track_width = width;
         v.track = Some(i as u32 + 1);
         v.chapter.clone_from(&chapter.title);
         relative.push(template::render(&settings.book_mp3_template, &v).map_err(Error::other)?);
@@ -642,4 +645,23 @@ pub fn export(
         directory,
         warnings,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_of_long_books_sort_by_name() {
+        let mut project = BookProject::default();
+        project.info.title = "Long".into();
+        project.info.author = "Author".into();
+        for track in 1..=100 {
+            chapters::insert_track(&mut project.chapters, 1, track, 44_100);
+        }
+        let paths = mp3_paths(&Settings::default(), Path::new("out"), &project).unwrap();
+        let name = |i: usize| paths[i].file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(name(0), "001 - Chapter 1.mp3");
+        assert_eq!(name(99), "100 - Chapter 100.mp3");
+    }
 }

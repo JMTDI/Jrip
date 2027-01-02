@@ -195,7 +195,9 @@ export function BookPage({
       <div className="card">
         <div className="row">
           <span className="grow muted">
-            {project.info.output === "m4b" ? "One M4B file with chapter markers" : "One MP3 per chapter"}
+            {project.info.output === "m4b"
+              ? "One M4B file with chapter markers"
+              : "One MP3 per track (per chapter, if you edit them)"}
           </span>
           {exportingNow ? (
             <button onClick={() => void run(api.cancelExport())}>Cancel</button>

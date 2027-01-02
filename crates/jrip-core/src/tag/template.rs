@@ -39,6 +39,8 @@ pub struct Values {
     pub disc: Option<u32>,
     pub disc_total: Option<u32>,
     pub track: Option<u32>,
+    /// Digits for `{track}`, never fewer than 2.
+    pub track_width: usize,
     pub title: String,
     pub author: String,
     pub narrator: String,
@@ -63,7 +65,10 @@ impl Values {
                 _ => String::new(),
             },
             "discs" => number(self.disc_total),
-            "track" => self.track.map(|n| format!("{n:02}")).unwrap_or_default(),
+            "track" => self
+                .track
+                .map(|n| format!("{n:0width$}", width = self.track_width.max(2)))
+                .unwrap_or_default(),
             "title" => self.title.clone(),
             "author" => self.author.clone(),
             "narrator" => self.narrator.clone(),

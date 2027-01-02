@@ -28,8 +28,8 @@ use crate::tag::{Cover, cleanup};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BookOutput {
-    #[default]
     M4b,
+    #[default]
     Mp3,
 }
 
@@ -63,8 +63,8 @@ impl Default for BookInfo {
             year: None,
             genre: "Audiobook".into(),
             disc_total: 0,
-            output: BookOutput::M4b,
-            auto_join: true,
+            output: BookOutput::Mp3,
+            auto_join: false,
             musicbrainz_release: String::new(),
         }
     }

@@ -116,9 +116,10 @@ Jrip can tell you when a disc is done, fails or has tracks to check, and when an
 ### Audiobooks
 
 Choose **Rip as an audiobook** and enter the title, author, narrator and series once. Jrip asks for each next disc,
-remembers where you stopped and warns about a wrong or repeated disc. Then edit chapters (merge, split, rename, find
-pauses, join chapters that continue on the next disc, listen at the breaks), level the volume, and export one M4B with
-chapters or separate MP3 files.
+remembers where you stopped and warns about a wrong or repeated disc. Books are saved as separate MP3 files, one per
+track. Under **Save as** you can choose one M4B file with chapters instead, which also joins chapters that continue on
+the next disc. Before exporting you can edit the chapters (merge, split, rename, find pauses, listen at the breaks) and
+level the volume; each chapter becomes one file or one M4B chapter.
 
 ### Library
 

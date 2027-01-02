@@ -1,6 +1,6 @@
 [package]
 name = "jrip"
-version = "0.3.0"
+version = "0.3.1"
 description = "Lightweight audio CD ripper for albums and audiobooks"
 authors = ["JMTDI"]
 edition = "2024"

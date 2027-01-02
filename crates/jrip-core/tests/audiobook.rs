@@ -189,9 +189,27 @@ fn loudness_and_seconds(ffmpeg: &Ffmpeg, path: &Path) -> (f64, f64) {
 }
 
 #[test]
+fn new_books_save_one_mp3_per_track() {
+    let Some(ffmpeg) = ffmpeg() else { return };
+    let mut book = Book::new(ffmpeg);
+    book.insert_and_rip(1);
+    book.insert_and_rip(2);
+    // Disc 2 carries on mid-sentence, and the tracks still stay apart.
+    let result = book.export();
+    assert_eq!(result.files.len(), 4);
+    assert!(
+        result
+            .files
+            .iter()
+            .all(|f| f.extension().is_some_and(|e| e == "mp3"))
+    );
+}
+
+#[test]
 fn three_disc_book() {
     let Some(ffmpeg) = ffmpeg() else { return };
     let mut book = Book::new(ffmpeg);
+    book.project.info.auto_join = true;
 
     let check = book.check(&disc(1));
     assert_eq!((check.disc_number, check.state), (1, DiscState::New));

@@ -1685,7 +1685,7 @@ dependencies = [
 
 [[package]]
 name = "jrip"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "dunce",
  "jrip-core",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "jrip-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",

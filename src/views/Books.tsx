@@ -14,8 +14,8 @@ export const NEW_BOOK: BookInfo = {
   year: null,
   genre: "Audiobook",
   discTotal: 0,
-  output: "m4b",
-  autoJoin: true,
+  output: "mp3",
+  autoJoin: false,
   musicbrainzRelease: "",
 };
 
@@ -54,10 +54,14 @@ export function BookFields({ info, onChange }: { info: BookInfo; onChange: (info
       <select
         id="book-output"
         value={info.output}
-        onChange={(e) => onChange({ ...info, output: e.target.value as BookInfo["output"] })}
+        onChange={(e) => {
+          const output = e.target.value as BookInfo["output"];
+          // Only a single file needs chapters joined across discs; separate files follow the tracks.
+          onChange({ ...info, output, autoJoin: output === "m4b" });
+        }}
       >
+        <option value="mp3">One MP3 per track</option>
         <option value="m4b">One M4B file with chapters</option>
-        <option value="mp3">One MP3 per chapter</option>
       </select>
       <span />
       <label>
