@@ -34,6 +34,8 @@ Resume from the first unchecked item. Decisions made along the way are recorded 
 - [x] v0.3.0 released (tested): discs are looked up on Rejoice Music first; choose tracks to rip. All eight end-to-end
       scenarios passed on Linux, and all "Verify install" jobs passed (including the 0.2.0 to 0.3.0 update). The
       Rejoice matching has not been tried with a real disc.
+- [x] v0.3.1 released (tested): audiobooks are saved as one MP3 per track by default. The audiobook end-to-end
+      scenario passed on Linux, and all "Verify install" jobs passed (including the 0.3.0 to 0.3.1 update).
 
 ## Layout
 
@@ -82,6 +84,8 @@ install.sh, install.ps1
   matched locally by track lengths (all within 4 s, one outlier allowed on 10+ tracks; at least 4 known lengths).
   MusicBrainz matches stay available, and the same disc's MusicBrainz entry supplies the cover. Filters for
   instrumental and drum tracks only untick tracks; nothing is skipped silently.
+- Audiobooks are saved as one MP3 per CD track by default, as the project owner asked. M4B is optional and turns on
+  joining chapters across discs; books already created keep their setting.
 
 ## Unfinished or untested
 

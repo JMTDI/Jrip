@@ -142,13 +142,13 @@ themes, and optional auto-rip when a disc is inserted.
 
 | System | Download | Installed | Memory | Startup |
 |---|---|---|---|---|
-| Linux x86_64 | 5.7 MiB tar.gz, 5.9 MiB deb, 82 MiB AppImage | 13.5 MiB | 187 MiB | 0.8 s |
+| Linux x86_64 | 5.7 MiB tar.gz, 5.9 MiB deb, 82 MiB AppImage | 13.5 MiB | 186 MiB | 0.8 s |
 | Linux ARM64 | 5.5 MiB tar.gz, 5.7 MiB deb, 80 MiB AppImage | 12.5 MiB | 185 MiB | 0.8 s |
-| macOS Apple Silicon | 5.0 MiB dmg | 11.2 MiB | 150 MiB | 1.9 s |
-| macOS Intel | 5.4 MiB dmg | 12.1 MiB | 111 MiB | 1.1 s |
-| Windows x64 | 4.8 MiB setup.exe | 15.7 MiB | 67 MiB | 0.6 s |
+| macOS Apple Silicon | 5.0 MiB dmg | 11.2 MiB | 151 MiB | 2.2 s |
+| macOS Intel | 5.4 MiB dmg | 12.1 MiB | 110 MiB | 0.9 s |
+| Windows x64 | 4.8 MiB setup.exe | 15.7 MiB | 67 MiB | 0.7 s |
 
-These are the v0.3.0 figures, measured on GitHub's build machines (Linux without a GPU). Startup is the median of five
+These are the v0.3.1 figures, measured on GitHub's build machines (Linux without a GPU). Startup is the median of five
 launches; on these shared machines it varies between releases (Apple Silicon: 0.5 to 2.3 s). Memory counts Jrip and its
 web view processes. Each [release](https://github.com/JMTDI/Jrip/releases/latest) lists the figures for that version.
 
